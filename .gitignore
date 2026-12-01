@@ -10,7 +10,17 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dev-dist
 *.local
+
+# HTTPS certificates and private keys (never commit!)
+*.key
+*.crt
+*.pem
+ca.crt
+ca.key
+cert.crt
+cert.key
 
 # Editor directories and files
 .vscode/*

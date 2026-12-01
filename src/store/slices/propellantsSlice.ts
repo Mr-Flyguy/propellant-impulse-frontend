@@ -1,7 +1,11 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
-import { propellantApi } from '../../api/apiClient';
+import {
+  propellantApi,
+  DEFAULT_PROPELLANT_IMAGE,
+  DEFAULT_EXHAUST_VIDEO,
+} from '../../api/apiClient';
 import { logout } from './authSlice';
 import type {
   PropellantResponseDto,
@@ -16,8 +20,8 @@ export const MOCK_DTO_ITEMS: PropellantResponseDto[] = INITIAL_MOCK_PROPELLANTS.
   description: m.description,
   short_description: m.description.slice(0, 120),
   status: 'published' as const,
-  image_url: m.imageUrl || '/img/default_propellant.jpg',
-  video_url: m.videoUrl || null,
+  image_url: m.imageUrl || DEFAULT_PROPELLANT_IMAGE,
+  video_url: m.videoUrl ? m.videoUrl : DEFAULT_EXHAUST_VIDEO,
   molar_mass: m.molarMass,
   specific_heat_ratio: m.specificHeatRatio,
   creator_id: 1,
@@ -95,8 +99,10 @@ export const fetchPropellantFeedThunk = createAsyncThunk<
     if (params?.id) {
       const cur = items.findIndex((i) => i.id === params.id);
       nextIdx = cur !== -1 ? (params?.next ? (cur + 1) % items.length : cur) : 0;
-    } else {
+    } else if (params?.next) {
       nextIdx = (state.propellants.feedIndex + 1) % items.length;
+    } else {
+      nextIdx = state.propellants.feedIndex < items.length ? state.propellants.feedIndex : 0;
     }
     return { data: items[nextIdx], nextIndex: nextIdx };
   }

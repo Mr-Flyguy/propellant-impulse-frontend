@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
+import { Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from './store';
 import {
   fetchPropellantsThunk,
@@ -22,7 +23,6 @@ import {
   clearAuthError,
 } from './store/slices/authSlice';
 import { authService } from './services/authService';
-import type { AppTab } from './types/propellant';
 import type { PropellantResponseDto } from './api/generated/PropellantApi';
 import { FeedPage } from './components/FeedPage';
 import { CatalogPage } from './components/CatalogPage';
@@ -32,26 +32,58 @@ import { NavbarBottom } from './components/NavbarBottom';
 import { LoadingOverlay } from './components/LoadingOverlay';
 import './propellant-bwxt.css';
 
-function getCurrentRoute(): { tab: AppTab; id?: number } {
-  const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-  if (hash.startsWith('feed')) {
-    const parts = hash.split('/');
-    const id = parts[1] ? parseInt(parts[1], 10) : undefined;
-    return { tab: 'feed', id: isNaN(id!) ? undefined : id };
-  }
-  if (hash.startsWith('create') || hash.startsWith('add')) {
-    return { tab: 'create' };
-  }
-  if (hash.startsWith('login') || hash.startsWith('auth')) {
-    return { tab: 'login' };
-  }
-  return { tab: 'catalog' };
+interface FeedRouteProps {
+  propellant: PropellantResponseDto | null;
+  onNext: () => void;
+  onToggleLike: (id: number, like: boolean) => void;
+  isAuthenticated: boolean;
+  onRequireAuth: () => void;
+  isLoading: boolean;
+  onLoadById: (id?: number) => void;
+}
+
+function FeedRoute({
+  propellant,
+  onNext,
+  onToggleLike,
+  isAuthenticated,
+  onRequireAuth,
+  isLoading,
+  onLoadById,
+}: FeedRouteProps) {
+  const { id } = useParams<{ id?: string }>();
+  const numericId = id ? parseInt(id, 10) : undefined;
+  const validId = numericId && !Number.isNaN(numericId) ? numericId : undefined;
+  const latestPropellantIdRef = useRef<number | undefined>(propellant?.id);
+  latestPropellantIdRef.current = propellant?.id;
+
+  useEffect(() => {
+    if (validId !== undefined) {
+      if (latestPropellantIdRef.current !== validId) {
+        onLoadById(validId);
+      }
+    } else if (latestPropellantIdRef.current === undefined) {
+      onLoadById(undefined);
+    }
+  }, [validId, onLoadById]);
+
+  return (
+    <FeedPage
+      propellant={propellant}
+      onNext={onNext}
+      onToggleLike={onToggleLike}
+      isAuthenticated={isAuthenticated}
+      onRequireAuth={onRequireAuth}
+      isLoading={isLoading}
+    />
+  );
 }
 
 export function App() {
   const dispatch = useAppDispatch();
-  const initialRoute = getCurrentRoute();
-  const [activeTab, setActiveTab] = useState<AppTab>(initialRoute.tab);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const initializedRef = useRef(false);
 
   // Redux Selectors
   const auth = useAppSelector((state) => state.auth);
@@ -63,50 +95,29 @@ export function App() {
 
   // Initial load of catalog and feed
   useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+
     dispatch(
       fetchPropellantsThunk({
         max_molar_mass: filter.maxMolarMass,
         query: filter.searchQuery,
       })
     );
-    dispatch(fetchPropellantFeedThunk({ id: initialRoute.id }));
+
+    if (!location.pathname.startsWith('/feed/')) {
+      dispatch(fetchPropellantFeedThunk({}));
+    }
     // Notice: on F5 / initial load, auth state remains guest in Redux,
     // demonstrating that session cookie is stored separately in browser Application storage.
-  }, [dispatch]);
+  }, [dispatch, filter.maxMolarMass, filter.searchQuery, location.pathname]);
 
-  // Sync hash routing
-  useEffect(() => {
-    const handleRouteSync = () => {
-      const route = getCurrentRoute();
-      setActiveTab(route.tab);
-      if (route.id && (!feedItem || feedItem.id !== route.id)) {
-        dispatch(fetchPropellantFeedThunk({ id: route.id }));
-      }
-    };
-
-    window.addEventListener('hashchange', handleRouteSync);
-    window.addEventListener('popstate', handleRouteSync);
-
-    if (!window.location.hash) {
-      window.location.hash = activeTab === 'feed'
-        ? `#/feed/${feedItem?.id || 1}`
-        : `#/${activeTab}`;
-    }
-
-    return () => {
-      window.removeEventListener('hashchange', handleRouteSync);
-      window.removeEventListener('popstate', handleRouteSync);
-    };
-  }, [activeTab, feedItem, dispatch]);
-
-  const handleSelectTab = (tab: AppTab) => {
-    setActiveTab(tab);
-    if (tab === 'feed') {
-      window.location.hash = `#/feed/${feedItem?.id || 1}`;
-    } else {
-      window.location.hash = `#/${tab}`;
-    }
-  };
+  const handleLoadFeedById = useCallback(
+    (id?: number) => {
+      dispatch(fetchPropellantFeedThunk(id ? { id } : {}));
+    },
+    [dispatch]
+  );
 
   // Filter handlers (Redux Toolkit)
   const handleFilterChange = (newFilter: { maxMolarMass: number; searchQuery: string }) => {
@@ -133,14 +144,12 @@ export function App() {
     dispatch(fetchPropellantFeedThunk({ id: feedItem?.id, next: true }))
       .unwrap()
       .then((res) => {
-        window.location.hash = `#/feed/${res.data.id}`;
+        navigate(`/feed/${res.data.id}`);
       });
   };
 
   const handleSelectPropellant = (propellant: PropellantResponseDto) => {
-    dispatch(fetchPropellantFeedThunk({ id: propellant.id }));
-    setActiveTab('feed');
-    window.location.hash = `#/feed/${propellant.id}`;
+    navigate(`/feed/${propellant.id}`);
   };
 
   const handleToggleLike = (id: number, like: boolean) => {
@@ -212,8 +221,7 @@ export function App() {
         })
       );
       dispatch(fetchPropellantFeedThunk({ id: feedItem?.id }));
-      setActiveTab('catalog');
-      window.location.hash = '#/catalog';
+      navigate('/catalog');
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Ошибка авторизации';
       dispatch(loginFailure(msg));
@@ -232,68 +240,86 @@ export function App() {
       dispatch(resetFilter()); // Filter is reset on logout as required
       dispatch(fetchPropellantsThunk({ max_molar_mass: 64.0, query: '' }));
       dispatch(fetchPropellantFeedThunk({ id: feedItem?.id }));
-      setActiveTab('login');
-      window.location.hash = '#/login';
+      navigate('/login');
     }
   };
+
+  const requireLogin = useCallback(() => {
+    navigate('/login');
+  }, [navigate]);
+
+  const feedRouteElement = (
+    <FeedRoute
+      propellant={feedItem}
+      onNext={handleNextFeed}
+      onToggleLike={handleToggleLike}
+      isAuthenticated={auth.isAuthenticated}
+      onRequireAuth={requireLogin}
+      isLoading={isLoading}
+      onLoadById={handleLoadFeedById}
+    />
+  );
 
   return (
     <div className="mobile-app-frame" style={{ position: 'relative' }}>
       {/* Universal Loading Overlay blocking interactions */}
       <LoadingOverlay isLoading={isLoading} />
 
-      {activeTab === 'feed' && (
-        <FeedPage
-          propellant={feedItem}
-          onNext={handleNextFeed}
-          onToggleLike={handleToggleLike}
-          isAuthenticated={auth.isAuthenticated}
-          onRequireAuth={() => handleSelectTab('login')}
-          isLoading={isLoading}
+      <Routes>
+        <Route path="/" element={<Navigate to="/catalog" replace />} />
+        <Route path="/feed" element={feedRouteElement} />
+        <Route path="/feed/:id" element={feedRouteElement} />
+        <Route
+          path="/catalog"
+          element={
+            <CatalogPage
+              propellants={catalog}
+              filter={filter}
+              onFilterChange={handleFilterChange}
+              onApplyFilter={handleApplyFilter}
+              onResetFilter={handleResetFilter}
+              onSelectPropellant={handleSelectPropellant}
+              onDeletePropellant={handleDeletePropellant}
+              isAuthenticated={auth.isAuthenticated}
+              isLoading={isLoading}
+              isMockMode={isMockMode}
+            />
+          }
         />
-      )}
-
-      {activeTab === 'catalog' && (
-        <CatalogPage
-          propellants={catalog}
-          filter={filter}
-          onFilterChange={handleFilterChange}
-          onApplyFilter={handleApplyFilter}
-          onResetFilter={handleResetFilter}
-          onSelectPropellant={handleSelectPropellant}
-          onDeletePropellant={handleDeletePropellant}
-          isAuthenticated={auth.isAuthenticated}
-          isLoading={isLoading}
-          isMockMode={isMockMode}
+        <Route
+          path="/create"
+          element={
+            <AddPropellantPage
+              isAuthenticated={auth.isAuthenticated}
+              draftItem={draftItem}
+              onCreateDraft={handleCreateDraft}
+              onPublishDraft={handlePublishDraft}
+              onNavigateToLogin={requireLogin}
+              isLoading={isLoading}
+            />
+          }
         />
-      )}
-
-      {activeTab === 'create' && (
-        <AddPropellantPage
-          isAuthenticated={auth.isAuthenticated}
-          draftItem={draftItem}
-          onCreateDraft={handleCreateDraft}
-          onPublishDraft={handlePublishDraft}
-          onNavigateToLogin={() => handleSelectTab('login')}
-          isLoading={isLoading}
+        <Route path="/add" element={<Navigate to="/create" replace />} />
+        <Route
+          path="/login"
+          element={
+            <LoginPage
+              isAuthenticated={auth.isAuthenticated}
+              user={auth.user}
+              onLogin={handleLogin}
+              onLogout={handleLogout}
+              isLoading={isLoading}
+              error={auth.error}
+              onClearError={() => dispatch(clearAuthError())}
+            />
+          }
         />
-      )}
-
-      {activeTab === 'login' && (
-        <LoginPage
-          isAuthenticated={auth.isAuthenticated}
-          user={auth.user}
-          onLogin={handleLogin}
-          onLogout={handleLogout}
-          isLoading={isLoading}
-          error={auth.error}
-          onClearError={() => dispatch(clearAuthError())}
-        />
-      )}
+        <Route path="/auth" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/catalog" replace />} />
+      </Routes>
 
       <NavbarBottom
-        activeTab={activeTab}
-        onSelectTab={handleSelectTab}
+        feedId={feedItem?.id}
         isAuthenticated={auth.isAuthenticated}
         username={auth.user?.username}
       />

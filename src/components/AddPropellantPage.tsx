@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { PropellantResponseDto } from '../api/generated/PropellantApi';
-import { resolveMediaUrl } from '../api/apiClient';
+import { resolveMediaUrl, DEFAULT_PROPELLANT_IMAGE } from '../api/apiClient';
 
 interface AddPropellantPageProps {
   isAuthenticated: boolean;
@@ -27,7 +27,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
   onNavigateToLogin,
   isLoading,
 }) => {
-  const defaultImage = '/img/default_propellant.jpg';
+  const defaultImage = DEFAULT_PROPELLANT_IMAGE;
 
   // Form state shared across New / Draft statuses
   const [name, setName] = useState('');

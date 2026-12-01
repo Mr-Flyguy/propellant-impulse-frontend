@@ -1,7 +1,7 @@
 import React from 'react';
 import type { PropellantResponseDto } from '../api/generated/PropellantApi';
 import type { FilterState } from '../store/slices/filterSlice';
-import { resolveMediaUrl } from '../api/apiClient';
+import { resolveMediaUrl, DEFAULT_PROPELLANT_IMAGE } from '../api/apiClient';
 
 interface CatalogPageProps {
   propellants: PropellantResponseDto[];
@@ -28,7 +28,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   isLoading,
   isMockMode = false,
 }) => {
-  const defaultImage = '/img/default_propellant.jpg';
+  const defaultImage = DEFAULT_PROPELLANT_IMAGE;
 
   const handleDelete = (id: number, name: string, e: React.MouseEvent) => {
     e.stopPropagation();

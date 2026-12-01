@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import type { PropellantResponseDto } from '../api/generated/PropellantApi';
-import { resolveMediaUrl } from '../api/apiClient';
+import {
+  resolveMediaUrl,
+  DEFAULT_PROPELLANT_IMAGE,
+  DEFAULT_EXHAUST_VIDEO,
+} from '../api/apiClient';
 
 interface FeedPageProps {
   propellant: PropellantResponseDto | null;
@@ -19,8 +23,8 @@ export const FeedPage: React.FC<FeedPageProps> = ({
   onRequireAuth,
   isLoading,
 }) => {
-  const defaultVideo = '/video/default_exhaust.mp4';
-  const defaultImage = '/img/default_propellant.jpg';
+  const defaultVideo = DEFAULT_EXHAUST_VIDEO;
+  const defaultImage = DEFAULT_PROPELLANT_IMAGE;
 
   const rawVideo = propellant?.video_url ? resolveMediaUrl(propellant.video_url) : '';
   const rawImage = propellant?.image_url ? resolveMediaUrl(propellant.image_url) : defaultImage;
