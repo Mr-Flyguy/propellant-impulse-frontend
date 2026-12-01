@@ -6,6 +6,7 @@ import {
   DEFAULT_PROPELLANT_IMAGE,
   DEFAULT_EXHAUST_VIDEO,
 } from '../../api/apiClient';
+import { isBackendUnavailableError } from '../../services/authService';
 import { logout } from './authSlice';
 import type {
   PropellantResponseDto,
@@ -31,6 +32,11 @@ export const MOCK_DTO_ITEMS: PropellantResponseDto[] = INITIAL_MOCK_PROPELLANTS.
   created_at: m.createdAt,
   updated_at: m.createdAt,
 }));
+
+// Session-scoped mock store for static hosting (GitHub Pages) and offline PWA mode
+let sessionMockCatalog: PropellantResponseDto[] = MOCK_DTO_ITEMS.map((item) => ({ ...item }));
+let sessionMockDraft: PropellantResponseDto | null = null;
+let nextMockId = Math.max(100, ...MOCK_DTO_ITEMS.map((i) => i.id + 1));
 
 export interface PropellantsState {
   catalog: PropellantResponseDto[];
@@ -67,9 +73,9 @@ export const fetchPropellantsThunk = createAsyncThunk<
     });
     return { data: res.data, isMock: false };
   } catch (err: any) {
-    // Fallback to mock objects when backend is unavailable (guest mode)
+    // Fallback to mock objects when backend is unavailable (GitHub Pages / offline PWA)
     console.warn('Backend unavailable, falling back to mock propellants collection:', err.message);
-    let filtered = [...MOCK_DTO_ITEMS];
+    let filtered = sessionMockCatalog.map((item) => ({ ...item }));
     if (params?.max_molar_mass !== undefined) {
       filtered = filtered.filter((p) => (p.molar_mass ?? 0) <= params.max_molar_mass!);
     }
@@ -96,7 +102,8 @@ export const fetchPropellantFeedThunk = createAsyncThunk<
   } catch (err) {
     // Fallback in mock mode: navigate locally through mock collection
     const state = getState() as { propellants: PropellantsState };
-    const items = state.propellants.catalog.length > 0 ? state.propellants.catalog : MOCK_DTO_ITEMS;
+    const items =
+      state.propellants.catalog.length > 0 ? state.propellants.catalog : sessionMockCatalog;
     let nextIdx = 0;
     if (params?.id) {
       const cur = items.findIndex((i) => i.id === params.id);
@@ -120,6 +127,9 @@ export const fetchPropellantDraftThunk = createAsyncThunk<
   } catch (err: any) {
     if (err.response?.status === 404) {
       return null;
+    }
+    if (isBackendUnavailableError(err)) {
+      return sessionMockDraft ? { ...sessionMockDraft } : null;
     }
     return rejectWithValue(err.message);
   }
@@ -149,6 +159,34 @@ export const createPropellantDraftThunk = createAsyncThunk<
     );
     return response.data;
   } catch (err: any) {
+    if (isBackendUnavailableError(err)) {
+      const nowIso = new Date().toISOString();
+      const imageUrl = payload.imageFile
+        ? URL.createObjectURL(payload.imageFile)
+        : sessionMockDraft?.image_url || DEFAULT_PROPELLANT_IMAGE;
+      const videoUrl = payload.videoFile
+        ? URL.createObjectURL(payload.videoFile)
+        : sessionMockDraft?.video_url || DEFAULT_EXHAUST_VIDEO;
+
+      sessionMockDraft = {
+        id: sessionMockDraft?.id ?? nextMockId++,
+        name: payload.name,
+        description: sessionMockDraft?.description || '',
+        short_description: sessionMockDraft?.short_description || '',
+        status: 'draft',
+        image_url: imageUrl,
+        video_url: videoUrl,
+        molar_mass: sessionMockDraft?.molar_mass ?? 16.04,
+        specific_heat_ratio: sessionMockDraft?.specific_heat_ratio ?? 1.32,
+        creator_id: 1,
+        likes_count: 0,
+        is_creator: 1,
+        is_liked: 0,
+        created_at: sessionMockDraft?.created_at || nowIso,
+        updated_at: nowIso,
+      };
+      return { ...sessionMockDraft };
+    }
     return rejectWithValue(err.response?.data?.message || err.message);
   }
 });
@@ -162,6 +200,24 @@ export const publishPropellantThunk = createAsyncThunk<
     const res = await propellantApi.api.propellantsApiControllerPublish(id, data || {});
     return res.data;
   } catch (err: any) {
+    if (isBackendUnavailableError(err) && sessionMockDraft) {
+      const desc = data?.description ?? sessionMockDraft.description ?? '';
+      const published: PropellantResponseDto = {
+        ...sessionMockDraft,
+        id: sessionMockDraft.id || id,
+        name: data?.name || sessionMockDraft.name,
+        molar_mass: data?.molar_mass ?? sessionMockDraft.molar_mass,
+        specific_heat_ratio: data?.specific_heat_ratio ?? sessionMockDraft.specific_heat_ratio,
+        description: desc,
+        short_description: desc.slice(0, 120),
+        status: 'published',
+        is_creator: 1,
+        updated_at: new Date().toISOString(),
+      };
+      sessionMockCatalog = [published, ...sessionMockCatalog.filter((p) => p.id !== published.id)];
+      sessionMockDraft = null;
+      return { ...published };
+    }
     return rejectWithValue(err.response?.data?.message || err.message);
   }
 });
@@ -175,6 +231,10 @@ export const deletePropellantThunk = createAsyncThunk<
     await propellantApi.api.propellantsApiControllerDelete(id);
     return id;
   } catch (err: any) {
+    if (isBackendUnavailableError(err)) {
+      sessionMockCatalog = sessionMockCatalog.filter((p) => p.id !== id);
+      return id;
+    }
     return rejectWithValue(err.response?.data?.message || err.message);
   }
 });
@@ -184,14 +244,25 @@ export const toggleLikePropellantThunk = createAsyncThunk<
   { id: number; like: boolean; likesCount: number },
   { id: number; like: boolean }
 >('propellants/toggleLikePropellantThunk', async ({ id, like }, { rejectWithValue, getState }) => {
+  const state = getState() as { propellants: PropellantsState };
+  const cur =
+    state.propellants.catalog.find((p) => p.id === id) ||
+    (state.propellants.feedItem?.id === id ? state.propellants.feedItem : undefined);
+  const prevCount = cur ? cur.likes_count : 0;
+  const newCount = like ? prevCount + 1 : Math.max(0, prevCount - 1);
+
   try {
     await propellantApi.api.propellantsApiControllerToggleLike(id, { like });
-    const state = getState() as { propellants: PropellantsState };
-    const cur = state.propellants.catalog.find((p) => p.id === id);
-    const prevCount = cur ? cur.likes_count : 0;
-    const newCount = like ? prevCount + 1 : Math.max(0, prevCount - 1);
     return { id, like, likesCount: newCount };
   } catch (err: any) {
+    if (isBackendUnavailableError(err)) {
+      const target = sessionMockCatalog.find((p) => p.id === id);
+      if (target) {
+        target.is_liked = like ? 1 : 0;
+        target.likes_count = newCount;
+      }
+      return { id, like, likesCount: newCount };
+    }
     return rejectWithValue(err.response?.data?.message || err.message);
   }
 });

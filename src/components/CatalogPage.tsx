@@ -48,9 +48,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
       {isMockMode && (
         <div
+          className="mock-mode-banner"
           style={{
-            margin: '0 0 14px 0',
-            padding: '8px 12px',
+            padding: '8px 14px',
             borderRadius: '8px',
             background: 'rgba(54, 69, 150, 0.25)',
             border: '1px solid rgba(0, 210, 255, 0.35)',
@@ -59,6 +59,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
+            boxSizing: 'border-box',
           }}
         >
           <span>&#9888;</span>
@@ -89,12 +90,14 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               }
               style={{
                 width: '100%',
-                padding: '6px 12px',
+                height: '38px',
+                padding: '0 12px',
                 borderRadius: '6px',
                 background: 'rgba(15, 23, 42, 0.6)',
                 border: '1px solid rgba(255, 255, 255, 0.15)',
                 color: '#ffffff',
                 fontSize: '0.85rem',
+                boxSizing: 'border-box',
               }}
             />
           </div>
@@ -125,12 +128,12 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '6px', alignItems: 'center' }}>
             <button
               type="submit"
               disabled={isLoading}
               className="btn-filter-submit-block"
-              style={{ flex: 1 }}
+              style={{ flex: 1, height: '38px', padding: '0 18px', whiteSpace: 'nowrap' }}
             >
               Применить фильтр
             </button>
@@ -139,13 +142,19 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               disabled={isLoading}
               onClick={onResetFilter}
               style={{
-                padding: '6px 12px',
+                height: '38px',
+                padding: '0 14px',
                 borderRadius: '6px',
                 background: 'rgba(255, 255, 255, 0.1)',
                 border: '1px solid rgba(255, 255, 255, 0.2)',
                 color: '#cbd5e1',
                 fontSize: '0.8rem',
+                fontWeight: 600,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
               Сброс
