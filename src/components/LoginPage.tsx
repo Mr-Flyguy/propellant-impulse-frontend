@@ -38,7 +38,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   // Simple Logout view when authenticated
   if (isAuthenticated && user) {
     return (
-      <div className="page-content-scrollable" style={{ padding: '24px 16px' }}>
+      <div className="page-content-scrollable page-narrow-centered page-login">
         <div className="screen-header-block">
           <h1 className="screen-title">Аккаунт</h1>
           <p className="screen-subtitle">Вы вошли как {user.username}</p>
@@ -65,7 +65,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   // Guest view: simple Login Form only
   return (
-    <div className="page-content-scrollable" style={{ padding: '24px 16px' }}>
+    <div className="page-content-scrollable page-narrow-centered page-login">
       <div className="screen-header-block">
         <h1 className="screen-title">Вход</h1>
         <p className="screen-subtitle">Авторизация в системе</p>

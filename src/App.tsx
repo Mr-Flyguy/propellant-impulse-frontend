@@ -34,6 +34,7 @@ import './propellant-bwxt.css';
 
 interface FeedRouteProps {
   propellant: PropellantResponseDto | null;
+  feedInitialized: boolean;
   onNext: () => void;
   onToggleLike: (id: number, like: boolean) => void;
   isAuthenticated: boolean;
@@ -44,6 +45,7 @@ interface FeedRouteProps {
 
 function FeedRoute({
   propellant,
+  feedInitialized,
   onNext,
   onToggleLike,
   isAuthenticated,
@@ -58,6 +60,10 @@ function FeedRoute({
   latestPropellantIdRef.current = propellant?.id;
 
   useEffect(() => {
+    if (!feedInitialized) {
+      onLoadById(validId);
+      return;
+    }
     if (validId !== undefined) {
       if (latestPropellantIdRef.current !== validId) {
         onLoadById(validId);
@@ -65,7 +71,7 @@ function FeedRoute({
     } else if (latestPropellantIdRef.current === undefined) {
       onLoadById(undefined);
     }
-  }, [validId, onLoadById]);
+  }, [validId, feedInitialized, onLoadById]);
 
   return (
     <FeedPage
@@ -90,7 +96,7 @@ export function App() {
   const filter = useAppSelector((state) => state.filter);
   const propellantsState = useAppSelector((state) => state.propellants);
 
-  const { catalog, feedItem, draftItem, loading: propellantsLoading, isMockMode } = propellantsState;
+  const { catalog, feedItem, feedInitialized, draftItem, loading: propellantsLoading, isMockMode } = propellantsState;
   const isLoading = auth.loading || propellantsLoading;
 
   // Initial load of catalog and feed
@@ -105,7 +111,7 @@ export function App() {
       })
     );
 
-    if (!location.pathname.startsWith('/feed/')) {
+    if (!location.pathname.startsWith('/feed')) {
       dispatch(fetchPropellantFeedThunk({}));
     }
     // Notice: on F5 / initial load, auth state remains guest in Redux,
@@ -251,6 +257,7 @@ export function App() {
   const feedRouteElement = (
     <FeedRoute
       propellant={feedItem}
+      feedInitialized={feedInitialized}
       onNext={handleNextFeed}
       onToggleLike={handleToggleLike}
       isAuthenticated={auth.isAuthenticated}

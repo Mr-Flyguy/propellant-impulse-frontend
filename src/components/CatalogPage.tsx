@@ -40,7 +40,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   };
 
   return (
-    <div className="page-content-scrollable">
+    <div className="page-content-scrollable page-catalog">
       <div className="screen-header-block">
         <h1 className="screen-title">Рабочие тела ЯРД</h1>
         <p className="screen-subtitle">Каталог и характеристики компонентов</p>
@@ -49,7 +49,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
       {isMockMode && (
         <div
           style={{
-            margin: '0 16px 12px 16px',
+            margin: '0 0 14px 0',
             padding: '8px 12px',
             borderRadius: '8px',
             background: 'rgba(54, 69, 150, 0.25)',

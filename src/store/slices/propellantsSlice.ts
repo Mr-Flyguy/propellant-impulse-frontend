@@ -35,6 +35,7 @@ export const MOCK_DTO_ITEMS: PropellantResponseDto[] = INITIAL_MOCK_PROPELLANTS.
 export interface PropellantsState {
   catalog: PropellantResponseDto[];
   feedItem: PropellantResponseDto | null;
+  feedInitialized: boolean;
   draftItem: PropellantResponseDto | null;
   feedIndex: number;
   loading: boolean;
@@ -45,6 +46,7 @@ export interface PropellantsState {
 const initialState: PropellantsState = {
   catalog: MOCK_DTO_ITEMS,
   feedItem: MOCK_DTO_ITEMS[0] || null,
+  feedInitialized: false,
   draftItem: null,
   feedIndex: 0,
   loading: false,
@@ -237,6 +239,7 @@ export const propellantsSlice = createSlice({
       })
       .addCase(fetchPropellantFeedThunk.fulfilled, (state, action) => {
         state.loading = false;
+        state.feedInitialized = true;
         state.feedItem = action.payload.data;
         if (action.payload.nextIndex !== undefined) {
           state.feedIndex = action.payload.nextIndex;
@@ -247,6 +250,7 @@ export const propellantsSlice = createSlice({
       })
       .addCase(fetchPropellantFeedThunk.rejected, (state, action) => {
         state.loading = false;
+        state.feedInitialized = true;
         state.error = (action.payload as string) || 'Ошибка загрузки ленты';
       });
 

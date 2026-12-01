@@ -83,7 +83,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
 
   if (!isAuthenticated) {
     return (
-      <div className="page-content-scrollable" style={{ padding: '24px 16px' }}>
+      <div className="page-content-scrollable page-narrow-centered">
         <div className="screen-header-block">
           <h1 className="screen-title">Добавление рабочего тела</h1>
           <p className="screen-subtitle">Мастер создания компонентов</p>
@@ -172,7 +172,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
   };
 
   return (
-    <div className="page-content-scrollable" style={{ padding: '20px 16px 85px 16px' }}>
+    <div className="page-content-scrollable page-narrow-centered">
       <div className="screen-header-block">
         <div className="screen-title-row">
           <h1 className="screen-title">{isDraft ? 'Черновик тела' : 'Новое рабочее тело'}</h1>
