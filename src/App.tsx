@@ -91,7 +91,6 @@ export function App() {
   const location = useLocation();
   const initializedRef = useRef(false);
 
-  // Redux Selectors
   const auth = useAppSelector((state) => state.auth);
   const filter = useAppSelector((state) => state.filter);
   const propellantsState = useAppSelector((state) => state.propellants);
@@ -99,7 +98,6 @@ export function App() {
   const { catalog, feedItem, feedInitialized, draftItem, loading: propellantsLoading, isMockMode } = propellantsState;
   const isLoading = auth.loading || propellantsLoading;
 
-  // Initial load of catalog and feed
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
@@ -114,8 +112,6 @@ export function App() {
     if (!location.pathname.startsWith('/feed')) {
       dispatch(fetchPropellantFeedThunk({}));
     }
-    // Notice: on F5 / initial load, auth state remains guest in Redux,
-    // demonstrating that session cookie is stored separately in browser Application storage.
   }, [dispatch, filter.maxMolarMass, filter.searchQuery, location.pathname]);
 
   const handleLoadFeedById = useCallback(
@@ -125,7 +121,6 @@ export function App() {
     [dispatch]
   );
 
-  // Filter handlers (Redux Toolkit)
   const handleFilterChange = (newFilter: { maxMolarMass: number; searchQuery: string }) => {
     dispatch(setMaxMolarMass(newFilter.maxMolarMass));
     dispatch(setSearchQuery(newFilter.searchQuery));
@@ -145,7 +140,6 @@ export function App() {
     dispatch(fetchPropellantsThunk({ max_molar_mass: 64.0, query: '' }));
   };
 
-  // Feed handlers
   const handleNextFeed = () => {
     dispatch(fetchPropellantFeedThunk({ id: feedItem?.id, next: true }))
       .unwrap()
@@ -167,7 +161,6 @@ export function App() {
     dispatch(deletePropellantThunk(id));
   };
 
-  // Creation wizard handlers (Thunks with Axios)
   const handleCreateDraft = async (payload: { name: string; imageFile?: File | null; videoFile?: File | null }) => {
     return dispatch(createPropellantDraftThunk(payload)).unwrap();
   };
@@ -202,7 +195,6 @@ export function App() {
         },
       })
     ).unwrap();
-    // After publishing, refresh catalog
     dispatch(
       fetchPropellantsThunk({
         max_molar_mass: filter.maxMolarMass,
@@ -212,13 +204,11 @@ export function App() {
     return res;
   };
 
-  // Auth handlers (Direct Axios without thunk/codegen)
   const handleLogin = async (username: string, password: string) => {
     dispatch(loginStart());
     try {
       const data = await authService.login(username, password);
       dispatch(loginSuccess(data.user));
-      // Refresh draft, catalog and feed with creator/liked flags for user
       dispatch(fetchPropellantDraftThunk());
       dispatch(
         fetchPropellantsThunk({
@@ -243,7 +233,7 @@ export function App() {
       console.warn('Logout request failed on server:', err);
     } finally {
       dispatch(logout());
-      dispatch(resetFilter()); // Filter is reset on logout as required
+      dispatch(resetFilter());
       dispatch(fetchPropellantsThunk({ max_molar_mass: 64.0, query: '' }));
       dispatch(fetchPropellantFeedThunk({ id: feedItem?.id }));
       navigate('/login');
@@ -269,7 +259,6 @@ export function App() {
 
   return (
     <div className="mobile-app-frame" style={{ position: 'relative' }}>
-      {/* Universal Loading Overlay blocking interactions */}
       <LoadingOverlay isLoading={isLoading} />
 
       <Routes>

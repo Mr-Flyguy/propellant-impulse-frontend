@@ -18,7 +18,6 @@ export const NavbarBottom: React.FC<NavbarBottomProps> = ({
 
   return (
     <nav className="bottom-tab-bar" style={{ zIndex: 100 }} aria-label="Основная навигация">
-      {/* 1. Лента */}
       <NavLink
         to={feedTarget}
         className={() => `tab-nav-item ${isFeedActive ? 'active' : ''}`}
@@ -32,7 +31,6 @@ export const NavbarBottom: React.FC<NavbarBottomProps> = ({
         <span>ЛЕНТА</span>
       </NavLink>
 
-      {/* 2. Добавить (доступно всем, но если гость — подсказка авторизоваться) */}
       <NavLink
         to="/create"
         className={({ isActive }) => `tab-nav-item ${isActive ? 'active' : ''}`}
@@ -50,7 +48,6 @@ export const NavbarBottom: React.FC<NavbarBottomProps> = ({
         )}
       </NavLink>
 
-      {/* 3. Плитка / Каталог */}
       <NavLink
         to="/catalog"
         className={({ isActive }) => `tab-nav-item ${isActive ? 'active' : ''}`}
@@ -69,7 +66,6 @@ export const NavbarBottom: React.FC<NavbarBottomProps> = ({
         )}
       </NavLink>
 
-      {/* 4. Вход / Выход */}
       <NavLink
         to="/login"
         className={({ isActive }) => `tab-nav-item ${isActive ? 'active' : ''}`}

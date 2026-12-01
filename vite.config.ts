@@ -5,7 +5,6 @@ import { defineConfig } from 'vite';
 import mkcert from 'vite-plugin-mkcert';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Конфигурация Vite: GitHub Pages (base), PWA (manifest + SW), HTTPS proxy (mkcert)
 export default defineConfig(({ command }) => {
   const base = command === 'build' ? '/propellant-impulse-frontend/' : '/';
   const rootDir = import.meta.dirname ?? path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
@@ -25,7 +24,6 @@ export default defineConfig(({ command }) => {
     base,
     plugins: [
       react(),
-      // Используем уже сгенерированные через mkcert локальные сертификаты, чтобы избежать повторного скачивания бинарника
       ...(hasLocalCerts
         ? []
         : [

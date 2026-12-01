@@ -14,14 +14,12 @@ export interface LoginResponse {
   sessionId: string;
 }
 
-// Checks if the backend is absent or unreachable (GitHub Pages static hosting / offline PWA)
 export function isBackendUnavailableError(err: any): boolean {
   if (!err?.response) return true;
   const status = err.response.status;
   return status === 404 || status === 405 || status === 502 || status === 503 || status === 504;
 }
 
-// Direct Axios requests for authentication (manual Redux dispatch without thunk/codegen)
 export const authService = {
   async login(username: string, password: string): Promise<LoginResponse> {
     try {

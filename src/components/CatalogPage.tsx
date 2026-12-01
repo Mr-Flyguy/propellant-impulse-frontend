@@ -67,7 +67,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         </div>
       )}
 
-      {/* Filter Bar (Redux-controlled) */}
       <div className="catalog-filter-bar">
         <form
           className="filter-form-slider"
@@ -76,7 +75,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             onApplyFilter();
           }}
         >
-          {/* Search Input */}
           <div style={{ marginBottom: '10px' }}>
             <input
               type="text"
@@ -163,7 +161,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         </form>
       </div>
 
-      {/* Grid of Cards */}
       {isLoading ? (
         <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
           Синхронизация каталога...
@@ -188,7 +185,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                   style={{ cursor: 'pointer', position: 'relative' }}
                   title="Нажмите для перехода в ленту"
                 >
-                  {/* Delete Button for Creator */}
                   {isCreator && (
                     <button
                       type="button"

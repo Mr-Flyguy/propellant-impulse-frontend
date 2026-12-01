@@ -14,7 +14,6 @@ import type {
 } from '../../api/generated/PropellantApi';
 import { INITIAL_MOCK_PROPELLANTS } from '../../data/mockPropellants';
 
-// Convert mock data to unified PropellantResponseDto schema
 export const MOCK_DTO_ITEMS: PropellantResponseDto[] = INITIAL_MOCK_PROPELLANTS.map((m) => ({
   id: m.id,
   name: m.name,
@@ -33,7 +32,6 @@ export const MOCK_DTO_ITEMS: PropellantResponseDto[] = INITIAL_MOCK_PROPELLANTS.
   updated_at: m.createdAt,
 }));
 
-// Session-scoped mock store for static hosting (GitHub Pages) and offline PWA mode
 let sessionMockCatalog: PropellantResponseDto[] = MOCK_DTO_ITEMS.map((item) => ({ ...item }));
 let sessionMockDraft: PropellantResponseDto | null = null;
 let nextMockId = Math.max(100, ...MOCK_DTO_ITEMS.map((i) => i.id + 1));
@@ -60,7 +58,6 @@ const initialState: PropellantsState = {
   isMockMode: false,
 };
 
-// 1. Thunk: Fetch catalog of propellants using generated Swagger client + Axios
 export const fetchPropellantsThunk = createAsyncThunk<
   { data: PropellantResponseDto[]; isMock: boolean },
   { max_molar_mass?: number; query?: string } | undefined
@@ -73,7 +70,6 @@ export const fetchPropellantsThunk = createAsyncThunk<
     });
     return { data: res.data, isMock: false };
   } catch (err: any) {
-    // Fallback to mock objects when backend is unavailable (GitHub Pages / offline PWA)
     console.warn('Backend unavailable, falling back to mock propellants collection:', err.message);
     let filtered = sessionMockCatalog.map((item) => ({ ...item }));
     if (params?.max_molar_mass !== undefined) {
@@ -88,7 +84,6 @@ export const fetchPropellantsThunk = createAsyncThunk<
   }
 });
 
-// 2. Thunk: Fetch feed card using generated Swagger client + Axios
 export const fetchPropellantFeedThunk = createAsyncThunk<
   { data: PropellantResponseDto; nextIndex?: number },
   { id?: number; next?: boolean } | undefined
@@ -100,7 +95,6 @@ export const fetchPropellantFeedThunk = createAsyncThunk<
     });
     return { data: res.data };
   } catch (err) {
-    // Fallback in mock mode: navigate locally through mock collection
     const state = getState() as { propellants: PropellantsState };
     const items =
       state.propellants.catalog.length > 0 ? state.propellants.catalog : sessionMockCatalog;
@@ -117,7 +111,6 @@ export const fetchPropellantFeedThunk = createAsyncThunk<
   }
 });
 
-// 3. Thunk: Fetch user draft using generated Swagger client + Axios
 export const fetchPropellantDraftThunk = createAsyncThunk<
   PropellantResponseDto | null
 >('propellants/fetchPropellantDraftThunk', async (_, { rejectWithValue }) => {
@@ -135,7 +128,6 @@ export const fetchPropellantDraftThunk = createAsyncThunk<
   }
 });
 
-// 4. Thunk: Create or save draft (Step 1 of creator wizard) using Axios multipart form-data
 export const createPropellantDraftThunk = createAsyncThunk<
   PropellantResponseDto,
   { name: string; imageFile?: File | null; videoFile?: File | null }
@@ -191,7 +183,6 @@ export const createPropellantDraftThunk = createAsyncThunk<
   }
 });
 
-// 5. Thunk: Publish propellant draft (Step 2 of creator wizard)
 export const publishPropellantThunk = createAsyncThunk<
   PropellantResponseDto,
   { id: number; data?: PublishPropellantDto }
@@ -222,7 +213,6 @@ export const publishPropellantThunk = createAsyncThunk<
   }
 });
 
-// 6. Thunk: Soft delete propellant
 export const deletePropellantThunk = createAsyncThunk<
   number,
   number
@@ -239,7 +229,6 @@ export const deletePropellantThunk = createAsyncThunk<
   }
 });
 
-// 7. Thunk: Toggle like for propellant
 export const toggleLikePropellantThunk = createAsyncThunk<
   { id: number; like: boolean; likesCount: number },
   { id: number; like: boolean }
@@ -282,7 +271,6 @@ export const propellantsSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    // fetchPropellantsThunk
     builder
       .addCase(fetchPropellantsThunk.pending, (state) => {
         state.loading = true;
@@ -302,7 +290,6 @@ export const propellantsSlice = createSlice({
         state.error = (action.payload as string) || 'Ошибка загрузки каталога рабочих тел';
       });
 
-    // fetchPropellantFeedThunk
     builder
       .addCase(fetchPropellantFeedThunk.pending, (state) => {
         state.loading = true;
@@ -325,7 +312,6 @@ export const propellantsSlice = createSlice({
         state.error = (action.payload as string) || 'Ошибка загрузки ленты';
       });
 
-    // fetchPropellantDraftThunk
     builder
       .addCase(fetchPropellantDraftThunk.pending, (state) => {
         state.loading = true;
@@ -340,7 +326,6 @@ export const propellantsSlice = createSlice({
         state.draftItem = null;
       });
 
-    // createPropellantDraftThunk
     builder
       .addCase(createPropellantDraftThunk.pending, (state) => {
         state.loading = true;
@@ -355,7 +340,6 @@ export const propellantsSlice = createSlice({
         state.error = (action.payload as string) || 'Ошибка создания черновика';
       });
 
-    // publishPropellantThunk
     builder
       .addCase(publishPropellantThunk.pending, (state) => {
         state.loading = true;
@@ -364,7 +348,6 @@ export const propellantsSlice = createSlice({
       .addCase(publishPropellantThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.draftItem = null;
-        // Prepend published item to catalog
         state.catalog = [action.payload, ...state.catalog.filter((p) => p.id !== action.payload.id)];
       })
       .addCase(publishPropellantThunk.rejected, (state, action) => {
@@ -372,7 +355,6 @@ export const propellantsSlice = createSlice({
         state.error = (action.payload as string) || 'Ошибка публикации черновика';
       });
 
-    // deletePropellantThunk
     builder
       .addCase(deletePropellantThunk.pending, (state) => {
         state.loading = true;
@@ -390,7 +372,6 @@ export const propellantsSlice = createSlice({
         state.error = (action.payload as string) || 'Ошибка удаления рабочего тела';
       });
 
-    // toggleLikePropellantThunk
     builder
       .addCase(toggleLikePropellantThunk.fulfilled, (state, action) => {
         const { id, like, likesCount } = action.payload;
@@ -405,7 +386,6 @@ export const propellantsSlice = createSlice({
         }
       });
 
-    // Clear draft when user logs out
     builder.addCase(logout, (state) => {
       state.draftItem = null;
     });

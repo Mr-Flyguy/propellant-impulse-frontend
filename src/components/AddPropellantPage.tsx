@@ -29,21 +29,18 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
 }) => {
   const defaultImage = DEFAULT_PROPELLANT_IMAGE;
 
-  // Form state shared across New / Draft statuses
   const [name, setName] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [fileInputKey, setFileInputKey] = useState<number>(0);
 
-  // Draft thermodynamic parameters
   const [molarMass, setMolarMass] = useState<string>('2.016');
   const [specificHeatRatio, setSpecificHeatRatio] = useState<string>('1.41');
   const [description, setDescription] = useState<string>('');
 
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Sync form fields when draftItem loads or clears
   useEffect(() => {
     if (draftItem) {
       setName(draftItem.name || '');
@@ -68,7 +65,6 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
     }
   }, [draftItem]);
 
-  // Create and clean up local preview URL when user selects a new image file
   useEffect(() => {
     if (!imageFile) {
       setImagePreviewUrl(null);
@@ -201,7 +197,6 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
         </div>
       )}
 
-      {/* Media Preview Card - displayed in BOTH statuses ("новый" and "черновик") */}
       <div className="media-preview-card" style={{ marginBottom: '16px' }}>
         <img
           src={currentDisplayedImage}

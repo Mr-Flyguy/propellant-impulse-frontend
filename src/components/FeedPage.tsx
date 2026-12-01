@@ -84,7 +84,6 @@ export const FeedPage: React.FC<FeedPageProps> = ({
         backgroundColor: '#0b0d1e',
       }}
     >
-      {/* Background Video or Image fallback */}
       {!videoFailed ? (
         <video
           key={videoSrc}
@@ -117,7 +116,6 @@ export const FeedPage: React.FC<FeedPageProps> = ({
       <div className="feed-system-tag">ЛЕНТА РАБОЧИХ ТЕЛ</div>
 
       <div className="feed-actions-stack">
-        {/* Like Button */}
         <div className="feed-like-group">
           <button
             type="button"

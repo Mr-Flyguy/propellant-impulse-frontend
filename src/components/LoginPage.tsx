@@ -31,11 +31,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     try {
       await onLogin(username, password);
     } catch {
-      // error handled via Redux state
     }
   };
 
-  // Simple Logout view when authenticated
   if (isAuthenticated && user) {
     return (
       <div className="page-content-scrollable page-narrow-centered page-login">
@@ -63,7 +61,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     );
   }
 
-  // Guest view: simple Login Form only
   return (
     <div className="page-content-scrollable page-narrow-centered page-login">
       <div className="screen-header-block">
