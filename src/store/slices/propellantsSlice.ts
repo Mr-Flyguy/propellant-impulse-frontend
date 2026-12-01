@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { propellantApi } from '../../api/apiClient';
+import { logout } from './authSlice';
 import type {
   PropellantResponseDto,
   PublishPropellantDto,
@@ -322,6 +323,11 @@ export const propellantsSlice = createSlice({
           item.likes_count = likesCount;
         }
       });
+
+    // Clear draft when user logs out
+    builder.addCase(logout, (state) => {
+      state.draftItem = null;
+    });
   },
 });
 

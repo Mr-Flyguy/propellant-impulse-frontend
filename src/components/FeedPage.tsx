@@ -65,7 +65,7 @@ export const FeedPage: React.FC<FeedPageProps> = ({
     );
   }
 
-  const isLiked = propellant.is_liked === 1;
+  const isLiked = isAuthenticated && propellant.is_liked === 1;
 
   return (
     <div

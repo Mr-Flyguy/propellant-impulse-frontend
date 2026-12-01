@@ -1,11 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import type { PropellantResponseDto } from '../api/generated/PropellantApi';
+import { resolveMediaUrl } from '../api/apiClient';
 
 interface AddPropellantPageProps {
   isAuthenticated: boolean;
   draftItem: PropellantResponseDto | null;
   onCreateDraft: (payload: { name: string; imageFile?: File | null; videoFile?: File | null }) => Promise<any>;
-  onPublishDraft: (payload: { id: number; molarMass?: number; specificHeatRatio?: number; description?: string }) => Promise<any>;
+  onPublishDraft: (payload: {
+    id: number;
+    name?: string;
+    imageFile?: File | null;
+    videoFile?: File | null;
+    molarMass?: number;
+    specificHeatRatio?: number;
+    description?: string;
+  }) => Promise<any>;
   onNavigateToLogin: () => void;
   isLoading: boolean;
 }
@@ -18,29 +27,59 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
   onNavigateToLogin,
   isLoading,
 }) => {
-  // Step 1 Form state
+  const defaultImage = '/img/default_propellant.jpg';
+
+  // Form state shared across New / Draft statuses
   const [name, setName] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [fileInputKey, setFileInputKey] = useState<number>(0);
 
-  // Step 2 Form state
+  // Draft thermodynamic parameters
   const [molarMass, setMolarMass] = useState<string>('2.016');
   const [specificHeatRatio, setSpecificHeatRatio] = useState<string>('1.41');
   const [description, setDescription] = useState<string>('');
 
-  const [step, setStep] = useState<1 | 2>(draftItem ? 2 : 1);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Sync form fields when draftItem loads or clears
   useEffect(() => {
     if (draftItem) {
-      setStep(2);
-      if (draftItem.molar_mass) setMolarMass(String(draftItem.molar_mass));
-      if (draftItem.specific_heat_ratio) setSpecificHeatRatio(String(draftItem.specific_heat_ratio));
-      if (draftItem.description) setDescription(draftItem.description);
+      setName(draftItem.name || '');
+      setMolarMass(draftItem.molar_mass !== null && draftItem.molar_mass !== undefined ? String(draftItem.molar_mass) : '16.04');
+      setSpecificHeatRatio(
+        draftItem.specific_heat_ratio !== null && draftItem.specific_heat_ratio !== undefined
+          ? String(draftItem.specific_heat_ratio)
+          : '1.32'
+      );
+      setDescription(draftItem.description || draftItem.short_description || '');
+      setImageFile(null);
+      setVideoFile(null);
+      setFileInputKey((k) => k + 1);
     } else {
-      setStep(1);
+      setName('');
+      setMolarMass('2.016');
+      setSpecificHeatRatio('1.41');
+      setDescription('');
+      setImageFile(null);
+      setVideoFile(null);
+      setFileInputKey((k) => k + 1);
     }
   }, [draftItem]);
+
+  // Create and clean up local preview URL when user selects a new image file
+  useEffect(() => {
+    if (!imageFile) {
+      setImagePreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(imageFile);
+    setImagePreviewUrl(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [imageFile]);
 
   if (!isAuthenticated) {
     return (
@@ -65,13 +104,13 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
             Требуется авторизация
           </h2>
           <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginBottom: '20px' }}>
-            Создание черновиков и публикация рабочих тел доступны только зарегистрированным специалистам.
+            Создание черновиков и публикация рабочих тел доступны только авторизованным специалистам.
           </p>
           <button
             type="button"
             onClick={onNavigateToLogin}
             className="btn-filter-submit-block"
-            style={{ width: 'auto', padding: '10px 24px', display: 'inline-block' }}
+            style={{ width: 'auto', padding: '10px 24px', display: 'inline-flex' }}
           >
             Войти в систему
           </button>
@@ -80,7 +119,12 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
     );
   }
 
-  const handleStep1Submit = async (e: React.FormEvent) => {
+  const isDraft = Boolean(draftItem);
+  const currentDisplayedImage =
+    imagePreviewUrl ||
+    (isDraft && draftItem?.image_url ? resolveMediaUrl(draftItem.image_url) : defaultImage);
+
+  const handleCreateDraftSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setStatusMessage({ type: 'error', text: 'Укажите наименование рабочего тела' });
@@ -89,45 +133,55 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
     setStatusMessage(null);
     try {
       await onCreateDraft({ name: name.trim(), imageFile, videoFile });
-      setStatusMessage({ type: 'success', text: 'Черновик успешно сформирован! Переход к шагу публикации.' });
-      setStep(2);
+      setStatusMessage({ type: 'success', text: 'Черновик создан. Заполните характеристики и нажмите «Опубликовать».' });
     } catch (err: any) {
       setStatusMessage({ type: 'error', text: err.message || 'Ошибка при сохранении черновика' });
     }
   };
 
-  const handleStep2Submit = async (e: React.FormEvent) => {
+  const handlePublishSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draftItem) {
       setStatusMessage({ type: 'error', text: 'Черновик не найден' });
+      return;
+    }
+    if (!name.trim()) {
+      setStatusMessage({ type: 'error', text: 'Укажите наименование рабочего тела' });
       return;
     }
     setStatusMessage(null);
     try {
       await onPublishDraft({
         id: draftItem.id,
-        molarMass: parseFloat(molarMass) || undefined,
-        specificHeatRatio: parseFloat(specificHeatRatio) || undefined,
+        name: name.trim(),
+        imageFile,
+        videoFile,
+        molarMass: parseFloat(molarMass.replace(',', '.')) || undefined,
+        specificHeatRatio: parseFloat(specificHeatRatio.replace(',', '.')) || undefined,
         description: description.trim() || undefined,
       });
-      setStatusMessage({ type: 'success', text: `Рабочее тело "${draftItem.name}" успешно опубликовано в каталоге!` });
-      // Reset form
+      setStatusMessage({ type: 'success', text: `Рабочее тело «${name.trim()}» успешно опубликовано в каталоге!` });
       setName('');
       setImageFile(null);
       setVideoFile(null);
       setDescription('');
-      setStep(1);
+      setFileInputKey((k) => k + 1);
     } catch (err: any) {
       setStatusMessage({ type: 'error', text: err.message || 'Ошибка публикации' });
     }
   };
 
   return (
-    <div className="page-content-scrollable" style={{ padding: '20px 16px 80px 16px' }}>
+    <div className="page-content-scrollable" style={{ padding: '20px 16px 85px 16px' }}>
       <div className="screen-header-block">
-        <h1 className="screen-title">Добавление рабочего тела</h1>
+        <div className="screen-title-row">
+          <h1 className="screen-title">{isDraft ? 'Черновик тела' : 'Новое рабочее тело'}</h1>
+          <span className="badge-draft-pill">{isDraft ? 'ЧЕРНОВИК' : 'НОВЫЙ'}</span>
+        </div>
         <p className="screen-subtitle">
-          {step === 1 ? 'Шаг 1: Формирование черновика' : 'Шаг 2: Термодинамические параметры и публикация'}
+          {isDraft
+            ? 'Отредактируйте характеристики или медиафайлы и нажмите «Опубликовать».'
+            : 'Укажите название и прикрепите медиафайлы для создания черновика.'}
         </p>
       </div>
 
@@ -147,29 +201,79 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
         </div>
       )}
 
-      {/* Step Indicator */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
-        <div
-          style={{
-            flex: 1,
-            height: '4px',
-            borderRadius: '2px',
-            background: 'linear-gradient(90deg, #c93146 0%, #364596 100%)',
+      {/* Media Preview Card - displayed in BOTH statuses ("новый" and "черновик") */}
+      <div className="media-preview-card" style={{ marginBottom: '16px' }}>
+        <img
+          src={currentDisplayedImage}
+          alt={name || draftItem?.name || 'Превью рабочего тела'}
+          className="media-preview-thumb"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = defaultImage;
           }}
         />
-        <div
-          style={{
-            flex: 1,
-            height: '4px',
-            borderRadius: '2px',
-            background: step === 2 ? 'linear-gradient(90deg, #c93146 0%, #364596 100%)' : 'rgba(255, 255, 255, 0.2)',
-          }}
-        />
+        <div className="media-preview-meta">
+          <div className="media-preview-name">
+            {name.trim() || draftItem?.name || 'Новое рабочее тело'}
+          </div>
+          <div className="media-preview-specs">
+            {imageFile
+              ? `Новое фото: ${imageFile.name}`
+              : isDraft
+              ? 'Текущее изображение черновика'
+              : 'Изображение по умолчанию'}
+            {videoFile ? ` • Новое видео: ${videoFile.name}` : ''}
+          </div>
+        </div>
       </div>
 
-      {step === 1 ? (
-        <form onSubmit={handleStep1Submit}>
+      {!isDraft ? (
+        <form onSubmit={handleCreateDraftSubmit} key={`new-form-${fileInputKey}`}>
           <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
+              Схема или фотография
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+              disabled={isLoading}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: 'rgba(15, 23, 42, 0.7)',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                color: '#94a3b8',
+                fontSize: '0.85rem',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
+              Видеозапись истечения струи
+            </label>
+            <input
+              type="file"
+              accept="video/*"
+              onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+              disabled={isLoading}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: 'rgba(15, 23, 42, 0.7)',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                color: '#94a3b8',
+                fontSize: '0.85rem',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '24px' }}>
             <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
               Наименование рабочего тела *
             </label>
@@ -188,48 +292,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
                 border: '1px solid rgba(255, 255, 255, 0.15)',
                 color: '#ffffff',
                 fontSize: '0.9rem',
-              }}
-            />
-          </div>
-
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
-              Схема или фотография (файл для S3 MinIO)
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-              disabled={isLoading}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '8px',
-                background: 'rgba(15, 23, 42, 0.7)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                color: '#94a3b8',
-                fontSize: '0.85rem',
-              }}
-            />
-          </div>
-
-          <div style={{ marginBottom: '24px' }}>
-            <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
-              Видеозапись истечения струи (файл MP4 для S3 MinIO)
-            </label>
-            <input
-              type="file"
-              accept="video/*"
-              onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
-              disabled={isLoading}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '8px',
-                background: 'rgba(15, 23, 42, 0.7)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                color: '#94a3b8',
-                fontSize: '0.85rem',
+                boxSizing: 'border-box',
               }}
             />
           </div>
@@ -251,31 +314,81 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
               lineHeight: 1,
             }}
           >
-            {isLoading ? 'Сохранение черновика...' : 'Сформировать черновик →'}
+            {isLoading ? 'Сохранение черновика...' : 'Далее'}
           </button>
         </form>
       ) : (
-        <form onSubmit={handleStep2Submit}>
-          <div
-            style={{
-              padding: '12px 16px',
-              background: 'rgba(30, 41, 59, 0.6)',
-              borderRadius: '8px',
-              border: '1px solid rgba(201, 49, 70, 0.4)',
-              marginBottom: '16px',
-            }}
-          >
-            <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Активный черновик:
-            </div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 600, color: '#ffffff', marginTop: '2px' }}>
-              {draftItem?.name}
-            </div>
+        <form onSubmit={handlePublishSubmit} key={`draft-form-${fileInputKey}`}>
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
+              Заменить фотографию
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+              disabled={isLoading}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: 'rgba(15, 23, 42, 0.7)',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                color: '#94a3b8',
+                fontSize: '0.85rem',
+                boxSizing: 'border-box',
+              }}
+            />
           </div>
 
           <div style={{ marginBottom: '16px' }}>
             <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
-              Молярная масса (г/моль)
+              Заменить видеозапись
+            </label>
+            <input
+              type="file"
+              accept="video/*"
+              onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+              disabled={isLoading}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: 'rgba(15, 23, 42, 0.7)',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                color: '#94a3b8',
+                fontSize: '0.85rem',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
+              Наименование рабочего тела *
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={isLoading}
+              style={{
+                width: '100%',
+                padding: '10px 14px',
+                borderRadius: '8px',
+                background: 'rgba(15, 23, 42, 0.7)',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                color: '#ffffff',
+                fontSize: '0.9rem',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
+              Молярная масса (г/моль) *
             </label>
             <input
               type="number"
@@ -299,7 +412,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
 
           <div style={{ marginBottom: '16px' }}>
             <label style={{ display: 'block', fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '6px' }}>
-              Показатель адиабаты (&gamma;)
+              Показатель адиабаты (&gamma;) *
             </label>
             <input
               type="number"
@@ -345,51 +458,26 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={() => setStep(1)}
-              style={{
-                height: '42px',
-                padding: '0 20px',
-                borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.1)',
-                border: '1px solid rgba(255, 255, 255, 0.2)',
-                color: '#ffffff',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                boxSizing: 'border-box',
-                lineHeight: 1,
-              }}
-            >
-              ← Назад
-            </button>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="btn-filter-submit-block"
-              style={{
-                flex: 1,
-                height: '42px',
-                padding: '0 16px',
-                margin: 0,
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxSizing: 'border-box',
-                lineHeight: 1,
-              }}
-            >
-              {isLoading ? 'Публикация...' : 'Опубликовать рабочее тело ✔'}
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="btn-filter-submit-block"
+            style={{
+              width: '100%',
+              height: '42px',
+              padding: '0 16px',
+              margin: 0,
+              fontSize: '0.95rem',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxSizing: 'border-box',
+              lineHeight: 1,
+            }}
+          >
+            {isLoading ? 'Публикация...' : 'Опубликовать'}
+          </button>
         </form>
       )}
     </div>

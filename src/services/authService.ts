@@ -14,26 +14,12 @@ export interface LoginResponse {
   sessionId: string;
 }
 
-export interface RegisterResponse {
-  message: string;
-  user: UserInfo;
-}
-
 // Direct Axios requests for authentication (manual Redux dispatch without thunk/codegen)
 export const authService = {
   async login(username: string, password: string): Promise<LoginResponse> {
     const response = await axios.post<LoginResponse>(
       '/api/auth/login',
       { username, password },
-      { withCredentials: true, timeout: 2500 }
-    );
-    return response.data;
-  },
-
-  async register(username: string, email: string, password: string): Promise<RegisterResponse> {
-    const response = await axios.post<RegisterResponse>(
-      '/api/auth/register',
-      { username, email, password },
       { withCredentials: true, timeout: 2500 }
     );
     return response.data;

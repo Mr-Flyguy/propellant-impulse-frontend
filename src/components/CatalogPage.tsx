@@ -11,6 +11,7 @@ interface CatalogPageProps {
   onResetFilter: () => void;
   onSelectPropellant: (propellant: PropellantResponseDto) => void;
   onDeletePropellant?: (id: number) => void;
+  isAuthenticated: boolean;
   isLoading: boolean;
   isMockMode?: boolean;
 }
@@ -23,6 +24,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   onResetFilter,
   onSelectPropellant,
   onDeletePropellant,
+  isAuthenticated,
   isLoading,
   isMockMode = false,
 }) => {
@@ -164,7 +166,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
       ) : (
         <div className="catalog-cards-grid">
           {propellants.map((propellant) => {
-            const isCreator = propellant.is_creator === 1;
+            const isCreator = isAuthenticated && propellant.is_creator === 1;
             const imgSrc = propellant.image_url
               ? resolveMediaUrl(propellant.image_url)
               : defaultImage;

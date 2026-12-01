@@ -148,6 +148,7 @@ export function App() {
   };
 
   const handleDeletePropellant = (id: number) => {
+    if (!auth.isAuthenticated) return;
     dispatch(deletePropellantThunk(id));
   };
 
@@ -158,14 +159,28 @@ export function App() {
 
   const handlePublishDraft = async (payload: {
     id: number;
+    name?: string;
+    imageFile?: File | null;
+    videoFile?: File | null;
     molarMass?: number;
     specificHeatRatio?: number;
     description?: string;
   }) => {
+    if (payload.imageFile || payload.videoFile) {
+      await dispatch(
+        createPropellantDraftThunk({
+          name: payload.name || draftItem?.name || 'Новое рабочее тело',
+          imageFile: payload.imageFile,
+          videoFile: payload.videoFile,
+        })
+      ).unwrap();
+    }
+
     const res = await dispatch(
       publishPropellantThunk({
         id: payload.id,
         data: {
+          name: payload.name,
           molar_mass: payload.molarMass,
           specific_heat_ratio: payload.specificHeatRatio,
           description: payload.description,
@@ -188,7 +203,7 @@ export function App() {
     try {
       const data = await authService.login(username, password);
       dispatch(loginSuccess(data.user));
-      // Refresh draft and catalog with creator/liked flags for user
+      // Refresh draft, catalog and feed with creator/liked flags for user
       dispatch(fetchPropellantDraftThunk());
       dispatch(
         fetchPropellantsThunk({
@@ -196,22 +211,11 @@ export function App() {
           query: filter.searchQuery,
         })
       );
+      dispatch(fetchPropellantFeedThunk({ id: feedItem?.id }));
       setActiveTab('catalog');
       window.location.hash = '#/catalog';
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Ошибка авторизации';
-      dispatch(loginFailure(msg));
-      throw err;
-    }
-  };
-
-  const handleRegister = async (username: string, email: string, password: string) => {
-    dispatch(loginStart());
-    try {
-      await authService.register(username, email, password);
-      dispatch(clearAuthError());
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Ошибка регистрации';
       dispatch(loginFailure(msg));
       throw err;
     }
@@ -227,6 +231,7 @@ export function App() {
       dispatch(logout());
       dispatch(resetFilter()); // Filter is reset on logout as required
       dispatch(fetchPropellantsThunk({ max_molar_mass: 64.0, query: '' }));
+      dispatch(fetchPropellantFeedThunk({ id: feedItem?.id }));
       setActiveTab('login');
       window.location.hash = '#/login';
     }
@@ -257,6 +262,7 @@ export function App() {
           onResetFilter={handleResetFilter}
           onSelectPropellant={handleSelectPropellant}
           onDeletePropellant={handleDeletePropellant}
+          isAuthenticated={auth.isAuthenticated}
           isLoading={isLoading}
           isMockMode={isMockMode}
         />
@@ -278,7 +284,6 @@ export function App() {
           isAuthenticated={auth.isAuthenticated}
           user={auth.user}
           onLogin={handleLogin}
-          onRegister={handleRegister}
           onLogout={handleLogout}
           isLoading={isLoading}
           error={auth.error}
