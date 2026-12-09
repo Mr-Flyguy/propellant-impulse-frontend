@@ -1,4 +1,5 @@
 import React from 'react';
+import { Pagination } from 'react-bootstrap';
 import type { PropellantResponseDto } from '../api/generated/PropellantApi';
 import type { FilterState } from '../store/slices/filterSlice';
 import { resolveMediaUrl, DEFAULT_PROPELLANT_IMAGE } from '../api/apiClient';
@@ -13,7 +14,11 @@ interface CatalogPageProps {
   onDeletePropellant?: (id: number) => void;
   isAuthenticated: boolean;
   isLoading: boolean;
-  isMockMode?: boolean;
+  page: number;
+  total: number;
+  limit: number;
+  onPageChange: (page: number) => void;
+  error: string | null;
 }
 
 export const CatalogPage: React.FC<CatalogPageProps> = ({
@@ -26,9 +31,26 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   onDeletePropellant,
   isAuthenticated,
   isLoading,
-  isMockMode = false,
+  page,
+  total,
+  limit,
+  onPageChange,
+  error,
 }) => {
   const defaultImage = DEFAULT_PROPELLANT_IMAGE;
+  const totalPages = Math.ceil(total / limit);
+  const pagination = totalPages > 1 && (
+    <nav className="catalog-pagination" aria-label="Страницы каталога">
+      <span>Найдено: {total.toLocaleString('ru-RU')}</span>
+      <Pagination size="sm" className="mb-0">
+        <Pagination.First aria-label="Первая страница" disabled={isLoading || page <= 1} onClick={() => onPageChange(1)} />
+        <Pagination.Prev aria-label="Предыдущая страница" disabled={isLoading || page <= 1} onClick={() => onPageChange(page - 1)} />
+        <Pagination.Item active>{page} / {totalPages}</Pagination.Item>
+        <Pagination.Next aria-label="Следующая страница" disabled={isLoading || page >= totalPages} onClick={() => onPageChange(page + 1)} />
+        <Pagination.Last aria-label="Последняя страница" disabled={isLoading || page >= totalPages} onClick={() => onPageChange(totalPages)} />
+      </Pagination>
+    </nav>
+  );
 
   const handleDelete = (id: number, name: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -45,27 +67,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         <h1 className="screen-title">Рабочие тела ЯРД</h1>
         <p className="screen-subtitle">Каталог и характеристики компонентов</p>
       </div>
-
-      {isMockMode && (
-        <div
-          className="mock-mode-banner"
-          style={{
-            padding: '8px 14px',
-            borderRadius: '8px',
-            background: 'rgba(54, 69, 150, 0.25)',
-            border: '1px solid rgba(0, 210, 255, 0.35)',
-            color: '#00d2ff',
-            fontSize: '0.8rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            boxSizing: 'border-box',
-          }}
-        >
-          <span>&#9888;</span>
-          <span>Отображаются mock-данные</span>
-        </div>
-      )}
 
       <div className="catalog-filter-bar">
         <form
@@ -161,11 +162,21 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         </form>
       </div>
 
+      {error && (
+        <div role="alert" className="catalog-notice">
+          <span>{error}</span>
+          <button type="button" className="catalog-retry" onClick={() => onPageChange(page)}>
+            Повторить
+          </button>
+        </div>
+      )}
+      {pagination}
+
       {isLoading ? (
         <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
           Синхронизация каталога...
         </div>
-      ) : propellants.length === 0 ? (
+      ) : error ? null : propellants.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
           Рабочие тела по заданному критерию не найдены
         </div>

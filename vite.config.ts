@@ -6,10 +6,11 @@ import mkcert from 'vite-plugin-mkcert';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ command }) => {
-  const base = command === 'build' ? '/propellant-impulse-frontend/' : '/';
+  const base = process.env.PROPELLANT_BASE || '/';
   const rootDir = import.meta.dirname ?? path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
-  const certKeyPath = path.resolve(rootDir, 'cert.key');
-  const certCrtPath = path.resolve(rootDir, 'cert.crt');
+  const certDir = process.env.PROPELLANT_CERT_DIR || rootDir;
+  const certKeyPath = path.resolve(certDir, 'cert.key');
+  const certCrtPath = path.resolve(certDir, 'cert.crt');
   const hasLocalCerts = fs.existsSync(certKeyPath) && fs.existsSync(certCrtPath);
 
   const httpsConfig =
@@ -44,6 +45,7 @@ export default defineConfig(({ command }) => {
           'video/default_exhaust.mp4',
         ],
         workbox: {
+          navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/propellants(?:\/|$)/],
           globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,webp,mp4,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         },
@@ -79,11 +81,12 @@ export default defineConfig(({ command }) => {
       https: httpsConfig,
       proxy: {
         '/api': {
-          target: 'http://localhost:3000',
+          target: process.env.PROPELLANT_API_TARGET || 'http://localhost:3000',
+          xfwd: true,
           changeOrigin: true,
           secure: false,
-          timeout: 2000,
-          proxyTimeout: 2000,
+          timeout: 5000,
+          proxyTimeout: 5000,
           configure: (proxy) => {
             proxy.on('error', (_err, _req, res) => {
               const httpRes = res as any;
@@ -98,8 +101,8 @@ export default defineConfig(({ command }) => {
           target: 'http://localhost:9000',
           changeOrigin: true,
           secure: false,
-          timeout: 2000,
-          proxyTimeout: 2000,
+          timeout: 5000,
+          proxyTimeout: 5000,
           configure: (proxy) => {
             proxy.on('error', (_err, _req, res) => {
               const httpRes = res as any;

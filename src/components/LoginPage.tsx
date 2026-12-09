@@ -20,8 +20,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   error,
   onClearError,
 }) => {
-  const [username, setUsername] = useState('test_engineer');
-  const [password, setPassword] = useState('secret123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,6 +42,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <p className="screen-subtitle">Вы вошли как {user.username}</p>
         </div>
 
+        {error && <div role="alert" className="catalog-notice">{error}</div>}
         <button
           type="button"
           disabled={isLoading}

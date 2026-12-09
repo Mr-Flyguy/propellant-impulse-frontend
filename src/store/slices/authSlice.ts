@@ -36,11 +36,21 @@ export const authSlice = createSlice({
       state.user = null;
       state.error = action.payload;
     },
+    logoutFailure(state, action: PayloadAction<string>) {
+      state.loading = false;
+      state.error = action.payload;
+    },
     logout(state) {
       state.user = null;
       state.isAuthenticated = false;
       state.loading = false;
       state.error = null;
+    },
+    sessionExpired(state, action: PayloadAction<string>) {
+      state.user = null;
+      state.isAuthenticated = false;
+      state.loading = false;
+      state.error = action.payload;
     },
     clearAuthError(state) {
       state.error = null;
@@ -53,6 +63,8 @@ export const {
   loginSuccess,
   loginFailure,
   logout,
+  logoutFailure,
+  sessionExpired,
   clearAuthError,
 } = authSlice.actions;
 

@@ -1233,7 +1233,10 @@ body {
 
   color: var(--text-main);
 
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 
   overflow: hidden;
 
@@ -1719,8 +1722,70 @@ a.tab-nav-item:visited {
   }
 }
 
-.mock-mode-banner {
-  margin: 0 0 14px 0;
+.catalog-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block: 14px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.catalog-pagination .pagination {
+  --bs-pagination-color: var(--text-main);
+  --bs-pagination-bg: var(--bg-frame);
+  --bs-pagination-border-color: var(--border-subtle);
+  --bs-pagination-hover-color: var(--accent-cyan);
+  --bs-pagination-hover-bg: var(--bg-card-hover);
+  --bs-pagination-hover-border-color: var(--border-focus);
+  --bs-pagination-focus-color: var(--accent-cyan);
+  --bs-pagination-focus-bg: var(--bg-card-hover);
+  --bs-pagination-focus-box-shadow: 0 0 0 2px var(--border-focus);
+  --bs-pagination-active-color: var(--text-main);
+  --bs-pagination-active-bg: var(--accent-blue);
+  --bs-pagination-active-border-color: var(--accent-blue);
+  --bs-pagination-disabled-color: var(--text-dim);
+  --bs-pagination-disabled-bg: var(--bg-space);
+  --bs-pagination-disabled-border-color: var(--border-subtle);
+}
+
+.catalog-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  margin-block: 12px;
+  border: 1px solid var(--accent-red);
+  border-radius: 8px;
+  color: var(--text-main);
+  background: var(--bg-frame);
+}
+
+.feed-notice {
+  position: absolute;
+  z-index: 4;
+  inset: 52px 16px auto;
+}
+
+.catalog-retry {
+  border: 1px solid var(--accent-blue);
+  border-radius: 6px;
+  color: var(--text-main);
+  background: var(--accent-blue);
+  padding: 4px 10px;
+}
+
+.catalog-retry:hover {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.catalog-retry:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
 }
 
 @media (min-width: 600px) {

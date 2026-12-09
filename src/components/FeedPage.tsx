@@ -8,20 +8,26 @@ import {
 
 interface FeedPageProps {
   propellant: PropellantResponseDto | null;
+  position?: number;
   onNext: () => void;
+  onRetry: () => void;
   onToggleLike?: (id: number, like: boolean) => void;
   isAuthenticated: boolean;
   onRequireAuth?: () => void;
   isLoading: boolean;
+  error: string | null;
 }
 
 export const FeedPage: React.FC<FeedPageProps> = ({
   propellant,
+  position,
   onNext,
+  onRetry,
   onToggleLike,
   isAuthenticated,
   onRequireAuth,
   isLoading,
+  error,
 }) => {
   const defaultVideo = DEFAULT_EXHAUST_VIDEO;
   const defaultImage = DEFAULT_PROPELLANT_IMAGE;
@@ -64,7 +70,16 @@ export const FeedPage: React.FC<FeedPageProps> = ({
   if (!propellant) {
     return (
       <div className="feed-viewport" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <p style={{ color: '#94a3b8' }}>Нет доступных рабочих тел в ленте</p>
+        {error ? (
+          <div role="alert" className="catalog-notice">
+            <span>{error}</span>
+            <button type="button" className="catalog-retry" onClick={onRetry}>Повторить</button>
+          </div>
+        ) : (
+          <p role="status" style={{ color: 'var(--text-muted)' }}>
+            {isLoading ? 'Загрузка ленты…' : 'Нет доступных рабочих тел в ленте'}
+          </p>
+        )}
       </div>
     );
   }
@@ -113,7 +128,12 @@ export const FeedPage: React.FC<FeedPageProps> = ({
 
       <div className="feed-scrim-overlay"></div>
 
-      <div className="feed-system-tag">ЛЕНТА РАБОЧИХ ТЕЛ</div>
+      <div className="feed-system-tag">ЛЕНТА РАБОЧИХ ТЕЛ{position !== undefined && ` · № ${position}`}</div>
+      {error && (
+        <div className="catalog-notice feed-notice" role="alert">
+          {error}
+        </div>
+      )}
 
       <div className="feed-actions-stack">
         <div className="feed-like-group">

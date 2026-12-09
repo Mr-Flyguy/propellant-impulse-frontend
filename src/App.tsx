@@ -1,8 +1,11 @@
-import { useEffect, useCallback, useRef } from 'react';
-import { Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { useEffect, useCallback } from 'react';
+import { useStore } from 'react-redux';
+import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from './store';
+import type { RootState } from './store';
 import {
   fetchPropellantsThunk,
+  initializeFeed,
   fetchPropellantFeedThunk,
   fetchPropellantDraftThunk,
   createPropellantDraftThunk,
@@ -15,11 +18,14 @@ import {
   setSearchQuery,
   resetFilter,
 } from './store/slices/filterSlice';
+import type { FilterState } from './store/slices/filterSlice';
 import {
   loginStart,
   loginSuccess,
   loginFailure,
   logout,
+  logoutFailure,
+  sessionExpired,
   clearAuthError,
 } from './store/slices/authSlice';
 import { authService } from './services/authService';
@@ -34,85 +40,140 @@ import './propellant-bwxt.css';
 
 interface FeedRouteProps {
   propellant: PropellantResponseDto | null;
-  feedInitialized: boolean;
-  onNext: () => void;
+  position?: number;
+  onNext: (direct: boolean) => void;
   onToggleLike: (id: number, like: boolean) => void;
   isAuthenticated: boolean;
   onRequireAuth: () => void;
   isLoading: boolean;
+  error: string | null;
   onLoadById: (id?: number) => void;
 }
 
 function FeedRoute({
   propellant,
-  feedInitialized,
+  position,
   onNext,
   onToggleLike,
   isAuthenticated,
   onRequireAuth,
   isLoading,
+  error,
   onLoadById,
 }: FeedRouteProps) {
   const { id } = useParams<{ id?: string }>();
+  const { key } = useLocation();
   const numericId = id ? parseInt(id, 10) : undefined;
   const validId = numericId && !Number.isNaN(numericId) ? numericId : undefined;
-  const latestPropellantIdRef = useRef<number | undefined>(propellant?.id);
-  latestPropellantIdRef.current = propellant?.id;
 
   useEffect(() => {
-    if (!feedInitialized) {
-      onLoadById(validId);
-      return;
-    }
-    if (validId !== undefined) {
-      if (latestPropellantIdRef.current !== validId) {
-        onLoadById(validId);
-      }
-    } else if (latestPropellantIdRef.current === undefined) {
-      onLoadById(undefined);
-    }
-  }, [validId, feedInitialized, onLoadById]);
+    onLoadById(validId);
+  }, [validId, key, onLoadById]);
 
   return (
     <FeedPage
       propellant={propellant}
-      onNext={onNext}
+      position={position}
+      onNext={() => onNext(id !== undefined)}
+      onRetry={() => onLoadById(validId)}
       onToggleLike={onToggleLike}
       isAuthenticated={isAuthenticated}
       onRequireAuth={onRequireAuth}
       isLoading={isLoading}
+      error={error}
     />
   );
 }
 
+interface CatalogRouteProps {
+  propellants: PropellantResponseDto[];
+  filter: FilterState;
+  onFilterChange: (newFilter: { maxMolarMass: number; searchQuery: string }) => void;
+  onApplyFilter: () => void;
+  onResetFilter: () => void;
+  onSelectPropellant: (propellant: PropellantResponseDto) => void;
+  onDeletePropellant: (id: number) => void;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  onEnter: () => void;
+  page: number;
+  total: number;
+  limit: number;
+  onPageChange: (page: number) => void;
+  error: string | null;
+}
+
+function CatalogRoute({ onEnter, ...props }: CatalogRouteProps) {
+  const { key } = useLocation();
+
+  useEffect(() => {
+    onEnter();
+  }, [key, onEnter]);
+
+  return <CatalogPage {...props} />;
+}
+
+interface CreateRouteProps {
+  isAuthenticated: boolean;
+  draftItem: PropellantResponseDto | null;
+  onCreateDraft: (payload: { name: string; imageFile?: File | null; videoFile?: File | null }) => Promise<any>;
+  onPublishDraft: (payload: {
+    id: number;
+    name?: string;
+    imageFile?: File | null;
+    videoFile?: File | null;
+    molarMass?: number;
+    specificHeatRatio?: number;
+    description?: string;
+  }) => Promise<any>;
+  onNavigateToLogin: () => void;
+  isLoading: boolean;
+  onEnterAuthenticated: () => void;
+  error: string | null;
+}
+
+function CreateRoute({ onEnterAuthenticated, isAuthenticated, ...props }: CreateRouteProps) {
+  const { key } = useLocation();
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      onEnterAuthenticated();
+    }
+  }, [key, isAuthenticated, onEnterAuthenticated]);
+
+  return <AddPropellantPage {...props} isAuthenticated={isAuthenticated} />;
+}
+
 export function App() {
   const dispatch = useAppDispatch();
+  const store = useStore<RootState>();
   const navigate = useNavigate();
-  const location = useLocation();
-  const initializedRef = useRef(false);
 
   const auth = useAppSelector((state) => state.auth);
   const filter = useAppSelector((state) => state.filter);
   const propellantsState = useAppSelector((state) => state.propellants);
 
-  const { catalog, feedItem, feedInitialized, draftItem, loading: propellantsLoading, isMockMode } = propellantsState;
+  const {
+    catalog, catalogParams, catalogTotal, catalogLimit, catalogRequestId, catalogError,
+    feedItem, feedPosition, feedRequestId, draftItem, loading: propellantsLoading, error,
+  } = propellantsState;
   const isLoading = auth.loading || propellantsLoading;
 
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
+    void initializeFeed().catch(() => undefined);
+  }, []);
 
-    dispatch(
-      fetchPropellantsThunk({
-        max_molar_mass: filter.maxMolarMass,
-        query: filter.searchQuery,
-      })
-    );
+  const handleEnterCatalog = useCallback(() => {
+    dispatch(fetchPropellantsThunk(store.getState().propellants.catalogParams));
+  }, [dispatch, store]);
 
-    if (!location.pathname.startsWith('/feed')) {
-      dispatch(fetchPropellantFeedThunk({}));
-    }
-  }, [dispatch, filter.maxMolarMass, filter.searchQuery, location.pathname]);
+  const handlePageChange = (page: number) => {
+    dispatch(fetchPropellantsThunk({ ...catalogParams, page }));
+  };
+
+  const handleEnterCreate = useCallback(() => {
+    dispatch(fetchPropellantDraftThunk());
+  }, [dispatch]);
 
   const handleLoadFeedById = useCallback(
     (id?: number) => {
@@ -129,6 +190,7 @@ export function App() {
   const handleApplyFilter = useCallback(() => {
     dispatch(
       fetchPropellantsThunk({
+        page: 1,
         max_molar_mass: filter.maxMolarMass,
         query: filter.searchQuery,
       })
@@ -137,15 +199,17 @@ export function App() {
 
   const handleResetFilter = () => {
     dispatch(resetFilter());
-    dispatch(fetchPropellantsThunk({ max_molar_mass: 64.0, query: '' }));
+    dispatch(fetchPropellantsThunk({ page: 1, max_molar_mass: 64.0, query: '' }));
   };
 
-  const handleNextFeed = () => {
-    dispatch(fetchPropellantFeedThunk({ id: feedItem?.id, next: true }))
-      .unwrap()
-      .then((res) => {
-        navigate(`/feed/${res.data.id}`);
-      });
+  const handleNextFeed = (direct: boolean) => {
+    if (direct) {
+      navigate('/feed');
+      return;
+    }
+    if (!store.getState().propellants.feedRequestId) {
+      dispatch(fetchPropellantFeedThunk({ next: true, position: feedPosition }));
+    }
   };
 
   const handleSelectPropellant = (propellant: PropellantResponseDto) => {
@@ -153,12 +217,24 @@ export function App() {
   };
 
   const handleToggleLike = (id: number, like: boolean) => {
-    dispatch(toggleLikePropellantThunk({ id, like }));
+    dispatch(toggleLikePropellantThunk({ id, like }))
+      .unwrap()
+      .catch((err: { status?: number; message?: string }) => {
+        if (err?.status === 401) {
+          dispatch(sessionExpired(err.message || 'Сессия истекла. Выполните вход повторно.'));
+          navigate('/login');
+        }
+      });
   };
 
   const handleDeletePropellant = (id: number) => {
     if (!auth.isAuthenticated) return;
-    dispatch(deletePropellantThunk(id));
+    dispatch(deletePropellantThunk(id)).then((result) => {
+      if (!deletePropellantThunk.fulfilled.match(result)) return;
+      const { catalog, catalogParams } = store.getState().propellants;
+      const page = catalog.length === 0 ? Math.max(1, catalogParams.page - 1) : catalogParams.page;
+      dispatch(fetchPropellantsThunk({ ...catalogParams, page }));
+    });
   };
 
   const handleCreateDraft = async (payload: { name: string; imageFile?: File | null; videoFile?: File | null }) => {
@@ -195,12 +271,6 @@ export function App() {
         },
       })
     ).unwrap();
-    dispatch(
-      fetchPropellantsThunk({
-        max_molar_mass: filter.maxMolarMass,
-        query: filter.searchQuery,
-      })
-    );
     return res;
   };
 
@@ -209,14 +279,6 @@ export function App() {
     try {
       const data = await authService.login(username, password);
       dispatch(loginSuccess(data.user));
-      dispatch(fetchPropellantDraftThunk());
-      dispatch(
-        fetchPropellantsThunk({
-          max_molar_mass: filter.maxMolarMass,
-          query: filter.searchQuery,
-        })
-      );
-      dispatch(fetchPropellantFeedThunk({ id: feedItem?.id }));
       navigate('/catalog');
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Ошибка авторизации';
@@ -229,15 +291,15 @@ export function App() {
     dispatch(loginStart());
     try {
       await authService.logout();
-    } catch (err) {
-      console.warn('Logout request failed on server:', err);
-    } finally {
-      dispatch(logout());
-      dispatch(resetFilter());
-      dispatch(fetchPropellantsThunk({ max_molar_mass: 64.0, query: '' }));
-      dispatch(fetchPropellantFeedThunk({ id: feedItem?.id }));
-      navigate('/login');
+    } catch (err: any) {
+      if (err.response?.status !== 401) {
+        dispatch(logoutFailure('Не удалось завершить сеанс. Повторите запрос.'));
+        return;
+      }
     }
+    dispatch(logout());
+    dispatch(resetFilter());
+    navigate('/login');
   };
 
   const requireLogin = useCallback(() => {
@@ -247,12 +309,13 @@ export function App() {
   const feedRouteElement = (
     <FeedRoute
       propellant={feedItem}
-      feedInitialized={feedInitialized}
       onNext={handleNextFeed}
       onToggleLike={handleToggleLike}
       isAuthenticated={auth.isAuthenticated}
       onRequireAuth={requireLogin}
-      isLoading={isLoading}
+      position={feedPosition}
+      isLoading={isLoading || !!feedRequestId || propellantsState.likePending}
+      error={error}
       onLoadById={handleLoadFeedById}
     />
   );
@@ -268,7 +331,7 @@ export function App() {
         <Route
           path="/catalog"
           element={
-            <CatalogPage
+            <CatalogRoute
               propellants={catalog}
               filter={filter}
               onFilterChange={handleFilterChange}
@@ -277,21 +340,28 @@ export function App() {
               onSelectPropellant={handleSelectPropellant}
               onDeletePropellant={handleDeletePropellant}
               isAuthenticated={auth.isAuthenticated}
-              isLoading={isLoading}
-              isMockMode={isMockMode}
+              isLoading={isLoading || !!catalogRequestId}
+              page={catalogParams.page}
+              total={catalogTotal}
+              limit={catalogLimit}
+              onPageChange={handlePageChange}
+              error={catalogError}
+              onEnter={handleEnterCatalog}
             />
           }
         />
         <Route
           path="/create"
           element={
-            <AddPropellantPage
+            <CreateRoute
               isAuthenticated={auth.isAuthenticated}
               draftItem={draftItem}
               onCreateDraft={handleCreateDraft}
               onPublishDraft={handlePublishDraft}
               onNavigateToLogin={requireLogin}
               isLoading={isLoading}
+              onEnterAuthenticated={handleEnterCreate}
+              error={error}
             />
           }
         />
@@ -315,7 +385,6 @@ export function App() {
       </Routes>
 
       <NavbarBottom
-        feedId={feedItem?.id}
         isAuthenticated={auth.isAuthenticated}
         username={auth.user?.username}
       />

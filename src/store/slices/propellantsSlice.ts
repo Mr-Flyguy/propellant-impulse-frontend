@@ -1,113 +1,92 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import type { PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
-import {
-  propellantApi,
-  DEFAULT_PROPELLANT_IMAGE,
-  DEFAULT_EXHAUST_VIDEO,
-} from '../../api/apiClient';
-import { isBackendUnavailableError } from '../../services/authService';
+import { propellantApi } from '../../api/apiClient';
 import { logout } from './authSlice';
 import type {
   PropellantResponseDto,
   PublishPropellantDto,
+  CatalogPageDto,
+  FeedCardDto,
 } from '../../api/generated/PropellantApi';
-import { INITIAL_MOCK_PROPELLANTS } from '../../data/mockPropellants';
 
-export const MOCK_DTO_ITEMS: PropellantResponseDto[] = INITIAL_MOCK_PROPELLANTS.map((m) => ({
-  id: m.id,
-  name: m.name,
-  description: m.description,
-  short_description: m.description.slice(0, 120),
-  status: 'published' as const,
-  image_url: m.imageUrl || DEFAULT_PROPELLANT_IMAGE,
-  video_url: m.videoUrl ? m.videoUrl : DEFAULT_EXHAUST_VIDEO,
-  molar_mass: m.molarMass,
-  specific_heat_ratio: m.specificHeatRatio,
-  creator_id: 1,
-  likes_count: m.likesCount,
-  is_creator: 0,
-  is_liked: 0,
-  created_at: m.createdAt,
-  updated_at: m.createdAt,
-}));
-
-let sessionMockCatalog: PropellantResponseDto[] = MOCK_DTO_ITEMS.map((item) => ({ ...item }));
-let sessionMockDraft: PropellantResponseDto | null = null;
-let nextMockId = Math.max(100, ...MOCK_DTO_ITEMS.map((i) => i.id + 1));
+const PAGE_LIMIT = 24;
+type CatalogParams = { max_molar_mass?: number; query?: string; page: number };
 
 export interface PropellantsState {
+  catalogParams: CatalogParams;
+  catalogTotal: number;
+  catalogLimit: number;
+  catalogRequestId?: string;
+  catalogError: string | null;
+  feedRequestId?: string;
+  feedPosition?: number;
   catalog: PropellantResponseDto[];
   feedItem: PropellantResponseDto | null;
-  feedInitialized: boolean;
   draftItem: PropellantResponseDto | null;
-  feedIndex: number;
   loading: boolean;
   error: string | null;
-  isMockMode: boolean;
+  likePending: boolean;
 }
 
 const initialState: PropellantsState = {
-  catalog: MOCK_DTO_ITEMS,
-  feedItem: MOCK_DTO_ITEMS[0] || null,
-  feedInitialized: false,
+  catalog: [],
+  catalogParams: { page: 1, max_molar_mass: 64, query: '' },
+  catalogTotal: 0,
+  catalogLimit: PAGE_LIMIT,
+  catalogError: null,
+  feedItem: null,
   draftItem: null,
-  feedIndex: 0,
   loading: false,
   error: null,
-  isMockMode: false,
+  likePending: false,
 };
 
+function requestError(error: unknown, fallback: string): string {
+  const message: unknown = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+  return typeof message === 'string' ? message : fallback;
+}
+
 export const fetchPropellantsThunk = createAsyncThunk<
-  { data: PropellantResponseDto[]; isMock: boolean },
-  { max_molar_mass?: number; query?: string } | undefined
->('propellants/fetchPropellantsThunk', async (params) => {
+  CatalogPageDto,
+  CatalogParams,
+  { rejectValue: string }
+>('propellants/fetchPropellantsThunk', async (params, { rejectWithValue }) => {
   try {
-    const maxMassStr = params?.max_molar_mass !== undefined ? String(params.max_molar_mass) : undefined;
-    const res = await propellantApi.api.propellantsApiControllerGetCatalog({
-      max_molar_mass: maxMassStr,
-      query: params?.query,
+    const { data } = await propellantApi.api.propellantsApiControllerGetCatalog({
+      ...params, limit: PAGE_LIMIT,
     });
-    return { data: res.data, isMock: false };
-  } catch (err: any) {
-    console.warn('Backend unavailable, falling back to mock propellants collection:', err.message);
-    let filtered = sessionMockCatalog.map((item) => ({ ...item }));
-    if (params?.max_molar_mass !== undefined) {
-      filtered = filtered.filter((p) => (p.molar_mass ?? 0) <= params.max_molar_mass!);
-    }
-    if (params?.query) {
-      filtered = filtered.filter((p) =>
-        p.name.toLowerCase().includes(params.query!.toLowerCase())
-      );
-    }
-    return { data: filtered, isMock: true };
+    if (!Array.isArray(data?.data)) return rejectWithValue('Не удалось получить страницу каталога');
+    return data;
+  } catch (error) {
+    return rejectWithValue(requestError(error, 'Не удалось загрузить каталог. Проверьте подключение и повторите запрос.'));
   }
 });
 
+let pendingFeedSession: Promise<FeedCardDto> | undefined;
+
+export function initializeFeed(): Promise<FeedCardDto> {
+  pendingFeedSession ??= propellantApi.api.propellantsApiControllerGetFeed()
+    .then(({ data }) => data)
+    .finally(() => { pendingFeedSession = undefined; });
+  return pendingFeedSession;
+}
+
 export const fetchPropellantFeedThunk = createAsyncThunk<
-  { data: PropellantResponseDto; nextIndex?: number },
-  { id?: number; next?: boolean } | undefined
->('propellants/fetchPropellantFeedThunk', async (params, { getState }) => {
+  FeedCardDto,
+  { id?: number; next?: boolean; position?: number },
+  { rejectValue: string }
+>('propellants/fetchPropellantFeedThunk', async (params, { rejectWithValue }) => {
   try {
-    const res = await propellantApi.api.propellantsApiControllerGetFeed({
-      id: params?.id ? String(params.id) : undefined,
-      next: params?.next ? 'true' : 'false',
-    });
-    return { data: res.data };
-  } catch (err) {
-    const state = getState() as { propellants: PropellantsState };
-    const items =
-      state.propellants.catalog.length > 0 ? state.propellants.catalog : sessionMockCatalog;
-    let nextIdx = 0;
-    if (params?.id) {
-      const cur = items.findIndex((i) => i.id === params.id);
-      nextIdx = cur !== -1 ? (params?.next ? (cur + 1) % items.length : cur) : 0;
-    } else if (params?.next) {
-      nextIdx = (state.propellants.feedIndex + 1) % items.length;
-    } else {
-      nextIdx = state.propellants.feedIndex < items.length ? state.propellants.feedIndex : 0;
+    if (params.id === undefined && (!params.next || params.position === undefined)) {
+      const data = await initializeFeed();
+      if (typeof data?.id !== 'number') return rejectWithValue('Не удалось получить карточку ленты');
+      return data;
     }
-    return { data: items[nextIdx], nextIndex: nextIdx };
+    const { data } = await propellantApi.api.propellantsApiControllerGetFeed(params);
+    if (typeof data?.id !== 'number') return rejectWithValue('Не удалось получить карточку ленты');
+    return data;
+  } catch (error) {
+    return rejectWithValue(requestError(error, 'Не удалось загрузить ленту. Проверьте подключение и повторите запрос.'));
   }
 });
 
@@ -121,10 +100,7 @@ export const fetchPropellantDraftThunk = createAsyncThunk<
     if (err.response?.status === 404) {
       return null;
     }
-    if (isBackendUnavailableError(err)) {
-      return sessionMockDraft ? { ...sessionMockDraft } : null;
-    }
-    return rejectWithValue(err.message);
+    return rejectWithValue(requestError(err, 'Не удалось загрузить черновик'));
   }
 });
 
@@ -151,35 +127,7 @@ export const createPropellantDraftThunk = createAsyncThunk<
     );
     return response.data;
   } catch (err: any) {
-    if (isBackendUnavailableError(err)) {
-      const nowIso = new Date().toISOString();
-      const imageUrl = payload.imageFile
-        ? URL.createObjectURL(payload.imageFile)
-        : sessionMockDraft?.image_url || DEFAULT_PROPELLANT_IMAGE;
-      const videoUrl = payload.videoFile
-        ? URL.createObjectURL(payload.videoFile)
-        : sessionMockDraft?.video_url || DEFAULT_EXHAUST_VIDEO;
-
-      sessionMockDraft = {
-        id: sessionMockDraft?.id ?? nextMockId++,
-        name: payload.name,
-        description: sessionMockDraft?.description || '',
-        short_description: sessionMockDraft?.short_description || '',
-        status: 'draft',
-        image_url: imageUrl,
-        video_url: videoUrl,
-        molar_mass: sessionMockDraft?.molar_mass ?? 16.04,
-        specific_heat_ratio: sessionMockDraft?.specific_heat_ratio ?? 1.32,
-        creator_id: 1,
-        likes_count: 0,
-        is_creator: 1,
-        is_liked: 0,
-        created_at: sessionMockDraft?.created_at || nowIso,
-        updated_at: nowIso,
-      };
-      return { ...sessionMockDraft };
-    }
-    return rejectWithValue(err.response?.data?.message || err.message);
+    return rejectWithValue(requestError(err, 'Не удалось сохранить черновик'));
   }
 });
 
@@ -191,25 +139,7 @@ export const publishPropellantThunk = createAsyncThunk<
     const res = await propellantApi.api.propellantsApiControllerPublish(id, data || {});
     return res.data;
   } catch (err: any) {
-    if (isBackendUnavailableError(err) && sessionMockDraft) {
-      const desc = data?.description ?? sessionMockDraft.description ?? '';
-      const published: PropellantResponseDto = {
-        ...sessionMockDraft,
-        id: sessionMockDraft.id || id,
-        name: data?.name || sessionMockDraft.name,
-        molar_mass: data?.molar_mass ?? sessionMockDraft.molar_mass,
-        specific_heat_ratio: data?.specific_heat_ratio ?? sessionMockDraft.specific_heat_ratio,
-        description: desc,
-        short_description: desc.slice(0, 120),
-        status: 'published',
-        is_creator: 1,
-        updated_at: new Date().toISOString(),
-      };
-      sessionMockCatalog = [published, ...sessionMockCatalog.filter((p) => p.id !== published.id)];
-      sessionMockDraft = null;
-      return { ...published };
-    }
-    return rejectWithValue(err.response?.data?.message || err.message);
+    return rejectWithValue(requestError(err, 'Не удалось опубликовать рабочее тело'));
   }
 });
 
@@ -221,95 +151,74 @@ export const deletePropellantThunk = createAsyncThunk<
     await propellantApi.api.propellantsApiControllerDelete(id);
     return id;
   } catch (err: any) {
-    if (isBackendUnavailableError(err)) {
-      sessionMockCatalog = sessionMockCatalog.filter((p) => p.id !== id);
-      return id;
-    }
-    return rejectWithValue(err.response?.data?.message || err.message);
+    return rejectWithValue(requestError(err, 'Не удалось удалить рабочее тело'));
   }
 });
 
 export const toggleLikePropellantThunk = createAsyncThunk<
   { id: number; like: boolean; likesCount: number },
-  { id: number; like: boolean }
->('propellants/toggleLikePropellantThunk', async ({ id, like }, { rejectWithValue, getState }) => {
-  const state = getState() as { propellants: PropellantsState };
-  const cur =
-    state.propellants.catalog.find((p) => p.id === id) ||
-    (state.propellants.feedItem?.id === id ? state.propellants.feedItem : undefined);
-  const prevCount = cur ? cur.likes_count : 0;
-  const newCount = like ? prevCount + 1 : Math.max(0, prevCount - 1);
-
+  { id: number; like: boolean },
+  { rejectValue: { status?: number; message: string } }
+>('propellants/toggleLikePropellantThunk', async ({ id, like }, { rejectWithValue }) => {
   try {
-    await propellantApi.api.propellantsApiControllerToggleLike(id, { like });
-    return { id, like, likesCount: newCount };
-  } catch (err: any) {
-    if (isBackendUnavailableError(err)) {
-      const target = sessionMockCatalog.find((p) => p.id === id);
-      if (target) {
-        target.is_liked = like ? 1 : 0;
-        target.likes_count = newCount;
-      }
-      return { id, like, likesCount: newCount };
+    const res = await propellantApi.api.propellantsApiControllerToggleLike(id, { like });
+    if (!res.data?.success || ![0, 1].includes(res.data.liked) || !Number.isInteger(res.data.likes_count)) {
+      throw new Error('Сервер вернул некорректный счётчик отметок «нравится»');
     }
-    return rejectWithValue(err.response?.data?.message || err.message);
+    return { id, like: res.data.liked === 1, likesCount: res.data.likes_count };
+  } catch (err) {
+    const response = axios.isAxiosError<{ message?: string }>(err) ? err.response : undefined;
+    return rejectWithValue({
+      status: response?.status,
+      message: response?.data?.message || (err instanceof Error ? err.message : 'Ошибка обновления отметки «нравится»'),
+    });
   }
 });
 
 export const propellantsSlice = createSlice({
   name: 'propellants',
   initialState,
-  reducers: {
-    setFeedIndex(state, action: PayloadAction<number>) {
-      state.feedIndex = action.payload;
-      if (state.catalog[action.payload]) {
-        state.feedItem = state.catalog[action.payload];
-      }
-    },
-    clearError(state) {
-      state.error = null;
-    },
-  },
+  reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchPropellantsThunk.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+      .addCase(fetchPropellantsThunk.pending, (state, action) => {
+        state.catalogRequestId = action.meta.requestId;
+        state.catalogParams = action.meta.arg;
+        state.catalogError = null;
       })
       .addCase(fetchPropellantsThunk.fulfilled, (state, action) => {
-        state.loading = false;
-        state.catalog = action.payload.data;
-        state.isMockMode = action.payload.isMock;
-        if (!state.feedItem && action.payload.data.length > 0) {
-          state.feedItem = action.payload.data[0];
-          state.feedIndex = 0;
-        }
+        if (state.catalogRequestId !== action.meta.requestId) return;
+        state.catalogRequestId = undefined;
+        const { data, total, limit } = action.payload;
+        state.catalog = data;
+        state.catalogTotal = total;
+        state.catalogLimit = limit;
       })
       .addCase(fetchPropellantsThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.error = (action.payload as string) || 'Ошибка загрузки каталога рабочих тел';
-      });
-
-    builder
-      .addCase(fetchPropellantFeedThunk.pending, (state) => {
-        state.loading = true;
+        if (state.catalogRequestId !== action.meta.requestId) return;
+        state.catalogRequestId = undefined;
+        state.catalog = [];
+        state.catalogTotal = 0;
+        state.catalogError = action.payload ?? 'Ошибка загрузки каталога';
+      })
+      .addCase(fetchPropellantFeedThunk.pending, (state, action) => {
+        state.feedRequestId = action.meta.requestId;
         state.error = null;
       })
       .addCase(fetchPropellantFeedThunk.fulfilled, (state, action) => {
-        state.loading = false;
-        state.feedInitialized = true;
-        state.feedItem = action.payload.data;
-        if (action.payload.nextIndex !== undefined) {
-          state.feedIndex = action.payload.nextIndex;
-        } else {
-          const idx = state.catalog.findIndex((p) => p.id === action.payload.data.id);
-          if (idx !== -1) state.feedIndex = idx;
-        }
+        if (state.feedRequestId !== action.meta.requestId) return;
+        state.feedRequestId = undefined;
+        state.feedItem = action.payload;
+        state.feedPosition = action.payload.position;
       })
       .addCase(fetchPropellantFeedThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.feedInitialized = true;
-        state.error = (action.payload as string) || 'Ошибка загрузки ленты';
+        if (state.feedRequestId !== action.meta.requestId) return;
+        state.feedRequestId = undefined;
+        if (!action.meta.arg.next) {
+          state.feedItem = null;
+          state.feedPosition = undefined;
+        }
+        state.error = action.payload ?? 'Ошибка загрузки ленты';
       });
 
     builder
@@ -321,9 +230,9 @@ export const propellantsSlice = createSlice({
         state.loading = false;
         state.draftItem = action.payload;
       })
-      .addCase(fetchPropellantDraftThunk.rejected, (state) => {
+      .addCase(fetchPropellantDraftThunk.rejected, (state, action) => {
         state.loading = false;
-        state.draftItem = null;
+        if (typeof action.payload === 'string') state.error = action.payload;
       });
 
     builder
@@ -345,10 +254,9 @@ export const propellantsSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-      .addCase(publishPropellantThunk.fulfilled, (state, action) => {
+      .addCase(publishPropellantThunk.fulfilled, (state) => {
         state.loading = false;
         state.draftItem = null;
-        state.catalog = [action.payload, ...state.catalog.filter((p) => p.id !== action.payload.id)];
       })
       .addCase(publishPropellantThunk.rejected, (state, action) => {
         state.loading = false;
@@ -358,22 +266,28 @@ export const propellantsSlice = createSlice({
     builder
       .addCase(deletePropellantThunk.pending, (state) => {
         state.loading = true;
-        state.error = null;
+        state.catalogError = null;
       })
       .addCase(deletePropellantThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.catalog = state.catalog.filter((p) => p.id !== action.payload);
         if (state.feedItem?.id === action.payload) {
-          state.feedItem = state.catalog[0] || null;
+          state.feedItem = null;
+          state.feedPosition = undefined;
         }
       })
       .addCase(deletePropellantThunk.rejected, (state, action) => {
         state.loading = false;
-        state.error = (action.payload as string) || 'Ошибка удаления рабочего тела';
+        state.catalogError = (action.payload as string) || 'Ошибка удаления рабочего тела';
       });
 
     builder
+      .addCase(toggleLikePropellantThunk.pending, (state) => {
+        state.likePending = true;
+        state.error = null;
+      })
       .addCase(toggleLikePropellantThunk.fulfilled, (state, action) => {
+        state.likePending = false;
         const { id, like, likesCount } = action.payload;
         if (state.feedItem && state.feedItem.id === id) {
           state.feedItem.is_liked = like ? 1 : 0;
@@ -384,14 +298,18 @@ export const propellantsSlice = createSlice({
           item.is_liked = like ? 1 : 0;
           item.likes_count = likesCount;
         }
+      })
+      .addCase(toggleLikePropellantThunk.rejected, (state, action) => {
+        state.likePending = false;
+        state.error = action.payload?.message || 'Ошибка обновления отметки «нравится»';
       });
 
     builder.addCase(logout, (state) => {
       state.draftItem = null;
+      state.catalogParams = initialState.catalogParams;
+      state.catalogRequestId = undefined;
     });
   },
 });
-
-export const { setFeedIndex, clearError } = propellantsSlice.actions;
 
 export default propellantsSlice.reducer;

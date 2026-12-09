@@ -2,24 +2,21 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 
 interface NavbarBottomProps {
-  feedId?: number;
   isAuthenticated: boolean;
   username?: string | null;
 }
 
 export const NavbarBottom: React.FC<NavbarBottomProps> = ({
-  feedId,
   isAuthenticated,
   username,
 }) => {
   const location = useLocation();
   const isFeedActive = location.pathname === '/feed' || location.pathname.startsWith('/feed/');
-  const feedTarget = `/feed/${feedId || 1}`;
 
   return (
     <nav className="bottom-tab-bar" style={{ zIndex: 100 }} aria-label="Основная навигация">
       <NavLink
-        to={feedTarget}
+        to="/feed"
         className={() => `tab-nav-item ${isFeedActive ? 'active' : ''}`}
         title="Лента рекомендаций рабочих тел"
       >

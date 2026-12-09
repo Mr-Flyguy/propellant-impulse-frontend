@@ -17,6 +17,17 @@ export interface PropellantResponseDto {
   updated_at: string | null;
 }
 
+export interface CatalogPageDto {
+  data: PropellantResponseDto[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface FeedCardDto extends PropellantResponseDto {
+  position?: number;
+}
+
 export interface CreatePropellantDto {
   name: string;
   description?: string;
@@ -44,6 +55,12 @@ export interface PublishPropellantDto {
 
 export interface LikePropellantDto {
   like: boolean | number;
+}
+
+export interface LikePropellantResponseDto {
+  success: boolean;
+  liked: number;
+  likes_count: number;
 }
 
 export interface RegisterUserDto {
@@ -301,12 +318,14 @@ export class Api<
   api = {
     propellantsApiControllerGetCatalog: (
       query?: {
-        max_molar_mass?: string;
+        max_molar_mass?: number;
         query?: string;
+        page?: number;
+        limit?: number;
       },
       params: RequestParams = {},
     ) =>
-      this.request<PropellantResponseDto[], any>({
+      this.request<CatalogPageDto, any>({
         path: `/api/propellants`,
         method: "GET",
         query: query,
@@ -330,12 +349,13 @@ export class Api<
 
     propellantsApiControllerGetFeed: (
       query?: {
-        id?: string;
-        next?: string;
+        id?: number;
+        next?: boolean;
+        position?: number;
       },
       params: RequestParams = {},
     ) =>
-      this.request<PropellantResponseDto, any>({
+      this.request<FeedCardDto, any>({
         path: `/api/propellants/feed`,
         method: "GET",
         query: query,
@@ -395,12 +415,13 @@ export class Api<
       data: LikePropellantDto,
       params: RequestParams = {},
     ) =>
-      this.request<void, void>({
+      this.request<LikePropellantResponseDto, void>({
         path: `/api/propellants/${id}/like`,
         method: "POST",
         body: data,
         secure: true,
         type: ContentType.Json,
+        format: "json",
         ...params,
       }),
 

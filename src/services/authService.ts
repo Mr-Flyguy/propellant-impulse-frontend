@@ -14,57 +14,21 @@ export interface LoginResponse {
   sessionId: string;
 }
 
-export function isBackendUnavailableError(err: any): boolean {
-  if (!err?.response) return true;
-  const status = err.response.status;
-  return status === 404 || status === 405 || status === 502 || status === 503 || status === 504;
-}
-
 export const authService = {
   async login(username: string, password: string): Promise<LoginResponse> {
-    try {
-      const response = await axios.post<LoginResponse>(
-        '/api/auth/login',
-        { username, password },
-        { withCredentials: true, timeout: 2500 }
-      );
-      return response.data;
-    } catch (err: any) {
-      if (isBackendUnavailableError(err) && username.trim() && password.trim()) {
-        const cleanName = username.trim();
-        return {
-          message: 'Mock login success',
-          user: {
-            id: 1,
-            username: cleanName,
-            email: `${cleanName}@propellant.local`,
-            role: 'engineer',
-          },
-          sessionId: 'mock-session',
-        };
-      }
-      throw err;
-    }
+    const { data } = await axios.post<LoginResponse>('/api/auth/login', { username, password });
+    if (!data?.user || !data.sessionId) throw new Error('Сервер не подтвердил вход');
+    return data;
   },
 
   async logout(): Promise<void> {
-    try {
-      await axios.post(
-        '/api/auth/logout',
-        {},
-        { withCredentials: true, timeout: 2500 }
-      );
-    } catch (err: any) {
-      if (!isBackendUnavailableError(err)) {
-        throw err;
-      }
-    }
+    await axios.post('/api/auth/logout');
   },
 
   async getMe(): Promise<UserInfo> {
     const response = await axios.get<UserInfo>(
       '/api/auth/me',
-      { withCredentials: true, timeout: 2500 }
+      { withCredentials: true, timeout: 5000 }
     );
     return response.data;
   },

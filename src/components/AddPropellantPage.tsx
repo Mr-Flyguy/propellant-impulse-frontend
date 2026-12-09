@@ -17,6 +17,7 @@ interface AddPropellantPageProps {
   }) => Promise<any>;
   onNavigateToLogin: () => void;
   isLoading: boolean;
+  error: string | null;
 }
 
 export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
@@ -26,6 +27,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
   onPublishDraft,
   onNavigateToLogin,
   isLoading,
+  error,
 }) => {
   const defaultImage = DEFAULT_PROPELLANT_IMAGE;
 
@@ -131,7 +133,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
       await onCreateDraft({ name: name.trim(), imageFile, videoFile });
       setStatusMessage({ type: 'success', text: 'Черновик создан. Заполните характеристики и нажмите «Опубликовать».' });
     } catch (err: any) {
-      setStatusMessage({ type: 'error', text: err.message || 'Ошибка при сохранении черновика' });
+      setStatusMessage({ type: 'error', text: (typeof err === 'string' ? err : err.message) || 'Ошибка при сохранении черновика' });
     }
   };
 
@@ -163,7 +165,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
       setDescription('');
       setFileInputKey((k) => k + 1);
     } catch (err: any) {
-      setStatusMessage({ type: 'error', text: err.message || 'Ошибка публикации' });
+      setStatusMessage({ type: 'error', text: (typeof err === 'string' ? err : err.message) || 'Ошибка публикации' });
     }
   };
 
@@ -181,6 +183,7 @@ export const AddPropellantPage: React.FC<AddPropellantPageProps> = ({
         </p>
       </div>
 
+      {error && !statusMessage && <div role="alert" className="catalog-notice">{error}</div>}
       {statusMessage && (
         <div
           style={{

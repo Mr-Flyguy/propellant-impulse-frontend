@@ -6,12 +6,12 @@ export const DEFAULT_PROPELLANT_IMAGE = `${BASE_URL}img/default_propellant.jpg`;
 export const DEFAULT_EXHAUST_VIDEO = `${BASE_URL}video/default_exhaust.mp4`;
 
 axios.defaults.withCredentials = true;
-axios.defaults.timeout = 2500;
+axios.defaults.timeout = 5000;
 
 export const propellantApi = new Api({
   baseURL: '',
   withCredentials: true,
-  timeout: 2500,
+  timeout: 5000,
 });
 
 export function resolveMediaUrl(url?: string | null): string {
