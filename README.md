@@ -83,6 +83,8 @@ npm run tauri build -- --no-bundle
 
 ### Диаграмма развертывания
 
+[Исходник Draw.io](docs/diagrams/deployment_diagram.drawio) · [SVG](docs/diagrams/deployment_diagram.svg)
+
 ```mermaid
 flowchart LR
   subgraph PC["ПК пользователя"]
