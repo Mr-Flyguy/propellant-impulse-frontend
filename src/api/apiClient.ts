@@ -16,7 +16,7 @@ export const propellantApi = new Api({
 
 export function resolveMediaUrl(url?: string | null): string {
   if (!url) return '';
-  if (url.includes('9000/propellants/')) {
+  if (/:900[02]\/propellants\//.test(url)) {
     return url.substring(url.indexOf('/propellants/'));
   }
   if (url.startsWith('/img/') || url.startsWith('/video/')) {

@@ -7,7 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ command, mode }) => {
   const desktop = mode === 'desktop';
-  const apiTarget = process.env.PROPELLANT_API_TARGET || (desktop ? 'http://localhost:3002' : 'http://localhost:3000');
+  const apiTarget = process.env.PROPELLANT_API_TARGET || 'http://127.0.0.1:3002';
   const base = desktop ? '/' : process.env.PROPELLANT_BASE || '/';
   const rootDir = import.meta.dirname ?? path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
   const certDir = process.env.PROPELLANT_CERT_DIR || rootDir;
@@ -30,7 +30,7 @@ export default defineConfig(({ command, mode }) => {
     worker: { format: 'es' },
     plugins: [
       react(),
-      ...(command !== 'serve' || desktop || hasLocalCerts
+      ...(command !== 'serve' || desktop || hasLocalCerts || process.env.PROPELLANT_MKCERT !== '1'
         ? []
         : [
             mkcert({
@@ -83,7 +83,8 @@ export default defineConfig(({ command, mode }) => {
     ],
     server: {
       host: true,
-      port: 5173,
+      port: 5174,
+      strictPort: true,
       https: httpsConfig,
       proxy: {
         '/catalog-images': {
@@ -107,7 +108,7 @@ export default defineConfig(({ command, mode }) => {
           },
         },
         '/propellants': {
-          target: 'http://localhost:9000',
+          target: process.env.PROPELLANT_MINIO_TARGET || 'http://127.0.0.1:9002',
           changeOrigin: true,
           secure: false,
           timeout: 5000,
