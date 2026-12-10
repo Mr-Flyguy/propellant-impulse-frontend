@@ -1,3 +1,4 @@
+import type { FilterState } from '../store/slices/filterSlice';
 import { isTauri } from '@tauri-apps/api/core';
 import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
 import type { CatalogPageDto, PropellantResponseDto } from '../api/generated/PropellantApi';
@@ -6,8 +7,8 @@ const native = isTauri();
 export const CATALOG_ORIGIN = import.meta.env.VITE_PROPELLANT_API_URL || 'http://192.168.1.7:3002';
 const CATALOG = '/api/propellants';
 
-export type Filters = { query: string; maxMass: number };
-export type SearchGroup = { description: string; representative_id: number; count: number };
+export type Filters = FilterState;
+export type CatalogCaption = { id: number; description: string };
 export type Card = PropellantResponseDto & { short_description_en?: string | null };
 
 async function get<T>(path: string, search?: URLSearchParams, signal?: AbortSignal): Promise<T> {
@@ -29,14 +30,13 @@ async function get<T>(path: string, search?: URLSearchParams, signal?: AbortSign
 }
 
 function catalogParams(filters: Filters): URLSearchParams {
-  return new URLSearchParams({ query: filters.query, max_molar_mass: String(filters.maxMass) });
+  return new URLSearchParams({ query: filters.searchQuery, max_molar_mass: String(filters.maxMolarMass) });
 }
 
-export function getPage(filters: Filters, page: number, group: string | null, signal?: AbortSignal) {
+export function getPage(filters: Filters, page: number, signal?: AbortSignal) {
   const params = catalogParams(filters);
   params.set('page', String(page));
   params.set('limit', '24');
-  if (group !== null) params.set('description_en', group);
   return get<CatalogPageDto>(CATALOG, params, signal);
 }
 
@@ -44,8 +44,8 @@ export function getCard(id: number, signal?: AbortSignal) {
   return get<Card>(`${CATALOG}/${id}`, undefined, signal);
 }
 
-export function getGroups(filters: Filters, signal?: AbortSignal) {
-  return get<SearchGroup[]>(`${CATALOG}/catalog-groups`, catalogParams(filters), signal);
+export function getCatalogCaptions(filters: Filters, signal?: AbortSignal) {
+  return get<CatalogCaption[]>(`${CATALOG}/catalog-captions`, catalogParams(filters), signal);
 }
 
 const defaultImage = new URL('../assets/default_propellant.jpg', import.meta.url).href;

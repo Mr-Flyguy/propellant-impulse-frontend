@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Pagination } from 'react-bootstrap';
 import type { PropellantResponseDto } from '../api/generated/PropellantApi';
 import type { FilterState } from '../store/slices/filterSlice';
@@ -10,7 +11,7 @@ interface CatalogPageProps {
   onFilterChange: (newFilter: { maxMolarMass: number; searchQuery: string }) => void;
   onApplyFilter: () => void;
   onResetFilter: () => void;
-  onSelectPropellant: (propellant: PropellantResponseDto) => void;
+  onSelectPropellant?: (propellant: PropellantResponseDto) => void;
   onDeletePropellant?: (id: number) => void;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -19,6 +20,10 @@ interface CatalogPageProps {
   limit: number;
   onPageChange: (page: number) => void;
   error: string | null;
+  imageUrl?: (url?: string | null) => string;
+  detailsPath?: (id: number) => string;
+  filterContent?: React.ReactNode;
+  emptyMessage?: string;
 }
 
 export const CatalogPage: React.FC<CatalogPageProps> = ({
@@ -36,6 +41,10 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   limit,
   onPageChange,
   error,
+  imageUrl,
+  detailsPath,
+  filterContent,
+  emptyMessage = 'Рабочие тела по заданному критерию не найдены',
 }) => {
   const defaultImage = DEFAULT_PROPELLANT_IMAGE;
   const totalPages = Math.ceil(total / limit);
@@ -160,6 +169,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             </button>
           </div>
         </form>
+        {filterContent}
       </div>
 
       {error && (
@@ -178,89 +188,100 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         </div>
       ) : error ? null : propellants.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
-          Рабочие тела по заданному критерию не найдены
+          {emptyMessage}
         </div>
       ) : (
         <div className="catalog-cards-grid">
           {propellants.map((propellant) => {
             const isCreator = isAuthenticated && propellant.is_creator === 1;
-            const imgSrc = propellant.image_url
-              ? resolveMediaUrl(propellant.image_url)
-              : defaultImage;
+            const imgSrc = imageUrl?.(propellant.image_url) ??
+              (propellant.image_url ? resolveMediaUrl(propellant.image_url) : defaultImage);
+
+            const content = (
+              <>
+              {isCreator && (
+                <button
+                  type="button"
+                  onClick={(e) => handleDelete(propellant.id, propellant.name, e)}
+                  title="Удалить запись (вы автор)"
+                  style={{
+                    position: 'absolute',
+                    top: '8px',
+                    right: '8px',
+                    zIndex: 10,
+                    background: 'rgba(239, 68, 68, 0.9)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '50%',
+                    width: '28px',
+                    height: '28px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
+                  }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                  </svg>
+                </button>
+              )}
+
+              <div className="card-image-box">
+                <img
+                  src={imgSrc}
+                  alt={propellant.name}
+                  className="propellant-card-img"
+                  loading="lazy"
+                  onError={(e) => {
+                    const fallback = imageUrl?.() ?? defaultImage;
+                    if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback;
+                  }}
+                />
+              </div>
+
+              <div className="card-meta-content">
+                <div className="card-propellant-title">{propellant.name}</div>
+
+                <div className="card-bottom-row">
+                  <span className="card-molar-mass">
+                    M: {propellant.molar_mass !== null ? propellant.molar_mass : '—'}
+                  </span>
+                  <span className="card-gamma">
+                    &gamma;: {propellant.specific_heat_ratio !== null ? propellant.specific_heat_ratio : '—'}
+                  </span>
+                  {detailsPath ? <span className="card-molar-mass">Подробнее</span> : <span className="card-likes-count">
+                    <span
+                      className="card-heart-icon"
+                      style={{ color: propellant.is_liked === 1 ? 'var(--accent-red)' : undefined }}
+                    >
+                      &hearts;
+                    </span>{' '}
+                    {propellant.likes_count ?? 0}
+                  </span>}
+                </div>
+              </div>
+              </>
+            );
 
             return (
               <div key={propellant.id} className="propellant-card-wrapper">
-                <div
-                  className="propellant-grid-card"
-                  onClick={() => onSelectPropellant(propellant)}
-                  style={{ cursor: 'pointer', position: 'relative' }}
-                  title="Нажмите для перехода в ленту"
-                >
-                  {isCreator && (
-                    <button
-                      type="button"
-                      onClick={(e) => handleDelete(propellant.id, propellant.name, e)}
-                      title="Удалить запись (вы автор)"
-                      style={{
-                        position: 'absolute',
-                        top: '8px',
-                        right: '8px',
-                        zIndex: 10,
-                        background: 'rgba(239, 68, 68, 0.9)',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '50%',
-                        width: '28px',
-                        height: '28px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
-                      }}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                      </svg>
-                    </button>
-                  )}
-
-                  <div className="card-image-box">
-                    <img
-                      src={imgSrc}
-                      alt={propellant.name}
-                      className="propellant-card-img"
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = defaultImage;
-                      }}
-                    />
+                {detailsPath ? (
+                  <Link className="propellant-grid-card text-decoration-none" to={detailsPath(propellant.id)}>
+                    {content}
+                  </Link>
+                ) : (
+                  <div
+                    className="propellant-grid-card"
+                    onClick={() => onSelectPropellant?.(propellant)}
+                    style={{ cursor: 'pointer', position: 'relative' }}
+                    title="Нажмите для перехода в ленту"
+                  >
+                    {content}
                   </div>
-
-                  <div className="card-meta-content">
-                    <div className="card-propellant-title">{propellant.name}</div>
-
-                    <div className="card-bottom-row">
-                      <span className="card-molar-mass">
-                        M: {propellant.molar_mass !== null ? propellant.molar_mass : '—'}
-                      </span>
-                      <span className="card-gamma">
-                        &gamma;: {propellant.specific_heat_ratio !== null ? propellant.specific_heat_ratio : '—'}
-                      </span>
-                      <span className="card-likes-count">
-                        <span
-                          className="card-heart-icon"
-                          style={{ color: propellant.is_liked === 1 ? 'var(--accent-red)' : undefined }}
-                        >
-                          &hearts;
-                        </span>{' '}
-                        {propellant.likes_count ?? 0}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                )}
               </div>
             );
           })}
