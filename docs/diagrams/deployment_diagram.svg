@@ -206,7 +206,7 @@
   <polyline class="solid" points="416,202 433,214 433,270 419,270" marker-end="url(#openArrow)" />
   <polyline class="solid" points="433,183 460,183 460,560 438,560" marker-end="url(#openArrow)" />
   <text class="stereo" x="448" y="337" text-anchor="end">
-    HTTP / LAN<tspan x="448" dy="15">192.168.1.7:3002</tspan>
+    HTTP / LAN<tspan x="448" dy="15">192.168.1.7:3002</tspan><tspan x="448" dy="15">Порт Tauri временный</tspan><tspan x="448" dy="15">пример 59707</tspan>
   </text>
   <polyline class="dashed" points="345,582 339,619 284,658 284,688" marker-end="url(#openArrow)" />
 </svg>
