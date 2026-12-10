@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type Dispatch, type SetS
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { Provider, useStore } from 'react-redux';
 import { CatalogPage } from '../components/CatalogPage';
-import { catalogImage, getCard, getCatalogCaptions, getPage, showCatalogImage, type Card, type Filters } from './api';
+import { catalogImage, getCard, getPage, showCatalogImage, type Card, type Filters } from './api';
 import {
   desktopStore, rankCards, remember, type DesktopState, type SearchResponse,
 } from './visual-search';
@@ -43,13 +43,12 @@ function Catalog({ settings, save }: {
   const ranked = results !== null;
 
   useEffect(() => {
-    if (ranked) return;
     const controller = new AbortController();
     getPage(applied, page, controller.signal).then(setData).catch((cause) => {
       if (!controller.signal.aborted) setError(readError(cause));
     });
     return () => controller.abort();
-  }, [applied, page, ranked, revision]);
+  }, [applied, page, revision]);
 
   useEffect(() => () => {
     request.current?.abort();
@@ -79,11 +78,14 @@ function Catalog({ settings, save }: {
   async function searchImage(file: File) {
     setImageError('');
     setWorking(true);
-    setProgress('Загрузка описаний каталога…');
+    setProgress('Сопоставление изображения…');
     const controller = new AbortController();
     request.current = controller;
     try {
-      const captions = await getCatalogCaptions(draft, controller.signal);
+      const cards = data?.data ?? [];
+      const captions = cards.flatMap(({ id, short_description_en }) =>
+        short_description_en ? [{ id, description: short_description_en }] : [],
+      );
       let matches: Card[] = [];
       if (captions.length) {
         const vectors = redux.getState().vectors;
@@ -108,12 +110,13 @@ function Catalog({ settings, save }: {
         });
         if (controller.signal.aborted) return;
         redux.dispatch(remember(encoded.texts));
-        matches = await Promise.all(rankCards(captions, encoded.image, redux.getState().vectors)
-          .map(({ id }) => getCard(id, controller.signal)));
+        const cardsById = new Map(cards.map((card) => [card.id, card]));
+        matches = rankCards(captions, encoded.image, redux.getState().vectors)
+          .flatMap(({ id }) => cardsById.get(id) ?? []);
       }
       if (!controller.signal.aborted) {
         setError(null);
-        save({ draft, applied: draft, page: 1, results: matches });
+        save((previous) => ({ ...previous, results: matches }));
       }
     } catch (cause) {
       if (!controller.signal.aborted) setImageError(readError(cause));
@@ -127,7 +130,7 @@ function Catalog({ settings, save }: {
 
   const imageSearch = <>
     <div className="d-flex align-items-center flex-wrap gap-2 mt-2">
-      <button type="button" className="catalog-retry" disabled={working}
+      <button type="button" className="catalog-retry" disabled={working || data === null}
         onClick={() => imageInput.current?.click()}>
         Поиск по изображению
       </button>
@@ -144,13 +147,14 @@ function Catalog({ settings, save }: {
     onApplyFilter={() => apply(draft)}
     onResetFilter={() => apply(DEFAULT_FILTERS)}
     isAuthenticated={false}
-    isLoading={working || (!ranked && data === null && error === null)}
+    isLoading={working || (data === null && error === null)}
     page={page}
-    total={results?.length ?? data?.total ?? 0}
+    total={data?.total ?? 0}
     limit={data?.limit ?? 24}
     onPageChange={(nextPage) => {
       reload();
-      save((previous) => ({ ...previous, page: nextPage }));
+      setImageError('');
+      save((previous) => ({ ...previous, page: nextPage, results: null }));
     }}
     error={error}
     imageUrl={catalogImage}

@@ -37,15 +37,11 @@ export function getPage(filters: Filters, page: number, signal?: AbortSignal) {
   const params = catalogParams(filters);
   params.set('page', String(page));
   params.set('limit', '24');
-  return get<CatalogPageDto>(CATALOG, params, signal);
+  return get<Omit<CatalogPageDto, 'data'> & { data: Card[] }>(CATALOG, params, signal);
 }
 
 export function getCard(id: number, signal?: AbortSignal) {
   return get<Card>(`${CATALOG}/${id}`, undefined, signal);
-}
-
-export function getCatalogCaptions(filters: Filters, signal?: AbortSignal) {
-  return get<CatalogCaption[]>(`${CATALOG}/catalog-captions`, catalogParams(filters), signal);
 }
 
 const defaultImage = new URL('../assets/default_propellant.jpg', import.meta.url).href;
