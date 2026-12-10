@@ -40,20 +40,23 @@
 
 ## Запуск приложения
 
-Фронтенд использует NestJS API, каталог PostgreSQL и сессии ленты Redis. PWA сохраняет оболочку интерфейса для установки на устройство. Для загрузки карточек и действий пользователя требуется доступ к API.
+Для показа индексов выполните из корня соседнего репозитория бэкенда:
+
+```powershell
+docker compose up -d --build
+```
+
+Откройте [каталог](http://127.0.0.1:5174/#/catalog) и [гостевую ленту](http://127.0.0.1:5174/#/feed). Compose собирает React и NestJS и запускает PostgreSQL, Redis и MinIO. Веб-сервер передаёт запросы API и медиаресурсов внутри Docker.
+
+### Локальная разработка
 
 ```powershell
 npm ci
-$env:PROPELLANT_API_TARGET = 'http://localhost:3001'
-npm run dev -- --port 5174 --strictPort
+$env:PROPELLANT_API_TARGET = 'http://localhost:3002'
+npm run dev -- --port 5175 --strictPort
 ```
 
-По умолчанию Vite обращается к бэкенду на порту 3000. Для существующего PEM-комплекта укажите папку через `PROPELLANT_CERT_DIR`. При сборке можно указать путь размещения в переменной `PROPELLANT_BASE`. На сервере размещения проксируйте `/api` в NestJS и `/propellants` в MinIO.
-
-```powershell
-npm run build
-npm run preview -- --host
-```
+Для существующего PEM-комплекта укажите папку через `PROPELLANT_CERT_DIR`. Путь размещения веб-сборки задаётся через `PROPELLANT_BASE`.
 
 ## Настольный каталог
 
@@ -71,7 +74,7 @@ npm run tauri build -- --no-bundle
 
 Приложение находится в `src-tauri/target/release/propellant-catalog.exe`. При сборке с GNU toolchain добавьте `--target x86_64-pc-windows-gnu`, тогда в пути после `target` появится имя цели. Если задан `CARGO_TARGET_DIR`, Cargo сохраняет результат в него. Сборка включает локальные энкодеры SigLIP, токенизатор и WebAssembly. Загрузка этих ресурсов происходит при сборке, при работе достаточно подключения к API.
 
-Запустите бэкенд по инструкции для настольного каталога в его README. Текущий адрес сервера в `src/desktop/api.ts` — `http://192.168.1.7:3002`. Если локальный IP изменится, задайте `VITE_PROPELLANT_API_URL` перед сборкой, обновите разрешённые адреса в `src-tauri/capabilities/catalog.json` и `src-tauri/tauri.conf.json`, а на сервере задайте `PROPELLANT_LAN_HOST`. Сверьте адрес с IPv4 из `ipconfig` и строкой `Catalog API` в журнале бэкенда.
+Запустите проект через Docker Compose из репозитория бэкенда. Текущий адрес сервера в `src/desktop/api.ts` — `http://192.168.1.7:3002`. Если локальный IP изменится, задайте `VITE_PROPELLANT_API_URL` перед сборкой, обновите разрешённые адреса в `src-tauri/capabilities/catalog.json` и `src-tauri/tauri.conf.json`, а на сервере задайте `PROPELLANT_LAN_HOST`. Сверьте адрес с IPv4 из `ipconfig` и строкой `Catalog API` в журнале бэкенда.
 
 ### Порядок показа
 

@@ -30,7 +30,7 @@ export default defineConfig(({ command, mode }) => {
     worker: { format: 'es' },
     plugins: [
       react(),
-      ...(desktop || hasLocalCerts
+      ...(command !== 'serve' || desktop || hasLocalCerts
         ? []
         : [
             mkcert({

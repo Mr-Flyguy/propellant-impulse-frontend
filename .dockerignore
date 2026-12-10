@@ -1,0 +1,9 @@
+.git
+node_modules
+dist
+dist-desktop
+desktop-public
+src-tauri/target
+*.log
+.env*
+cert.*
