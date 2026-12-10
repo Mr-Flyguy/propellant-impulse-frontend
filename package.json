@@ -9,10 +9,17 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "deploy": "gh-pages -d dist",
-    "generate:api": "swagger-typescript-api generate -p ./swagger.json -o ./src/api/generated -n PropellantApi.ts --axios"
+    "generate:api": "swagger-typescript-api generate -p ./swagger.json -o ./src/api/generated -n PropellantApi.ts --axios",
+    "desktop:assets": "node scripts/prepare-desktop-assets.mjs",
+    "desktop:dev": "npm run desktop:assets && vite --mode desktop --port 1420 --strictPort",
+    "build:desktop": "npm run desktop:assets && tsc -b && vite build --mode desktop",
+    "tauri": "tauri"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "@reduxjs/toolkit": "^2.14.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
     "axios": "^1.21.1",
     "bootstrap": "^5.3.8",
     "gh-pages": "^6.3.0",
@@ -24,6 +31,7 @@
   },
   "devDependencies": {
     "@rolldown/binding-win32-x64-msvc": "^1.2.16",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

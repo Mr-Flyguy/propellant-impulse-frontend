@@ -32,3 +32,8 @@ cert.key
 *.njsproj
 *.sln
 *.sw?
+
+/dist-desktop/
+/desktop-public/
+/src-tauri/target/
+/src-tauri/gen/schemas/

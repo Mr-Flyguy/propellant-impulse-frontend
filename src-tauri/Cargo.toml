@@ -1,0 +1,12 @@
+[package]
+name = "propellant-catalog"
+version = "0.1.0"
+description = "Каталог рабочих тел"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", default-features = false, features = ["wry", "common-controls-v6", "x11", "dbus"] }
+tauri-plugin-http = { version = "2", default-features = false, features = ["native-tls"] }

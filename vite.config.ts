@@ -5,8 +5,10 @@ import { defineConfig } from 'vite';
 import mkcert from 'vite-plugin-mkcert';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(({ command }) => {
-  const base = process.env.PROPELLANT_BASE || '/';
+export default defineConfig(({ command, mode }) => {
+  const desktop = mode === 'desktop';
+  const apiTarget = process.env.PROPELLANT_API_TARGET || (desktop ? 'http://localhost:3002' : 'http://localhost:3000');
+  const base = desktop ? '/' : process.env.PROPELLANT_BASE || '/';
   const rootDir = import.meta.dirname ?? path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
   const certDir = process.env.PROPELLANT_CERT_DIR || rootDir;
   const certKeyPath = path.resolve(certDir, 'cert.key');
@@ -14,7 +16,7 @@ export default defineConfig(({ command }) => {
   const hasLocalCerts = fs.existsSync(certKeyPath) && fs.existsSync(certCrtPath);
 
   const httpsConfig =
-    command === 'serve' && hasLocalCerts
+    !desktop && command === 'serve' && hasLocalCerts
       ? {
           key: fs.readFileSync(certKeyPath),
           cert: fs.readFileSync(certCrtPath),
@@ -23,9 +25,12 @@ export default defineConfig(({ command }) => {
 
   return {
     base,
+    publicDir: desktop ? 'desktop-public' : 'public',
+    build: desktop ? { outDir: 'dist-desktop', target: 'esnext' } : {},
+    worker: { format: 'es' },
     plugins: [
       react(),
-      ...(hasLocalCerts
+      ...(desktop || hasLocalCerts
         ? []
         : [
             mkcert({
@@ -33,6 +38,7 @@ export default defineConfig(({ command }) => {
             }),
           ]),
       VitePWA({
+        disable: desktop,
         registerType: 'autoUpdate',
         devOptions: {
           enabled: true,
@@ -80,8 +86,11 @@ export default defineConfig(({ command }) => {
       port: 5173,
       https: httpsConfig,
       proxy: {
+        '/catalog-images': {
+          target: apiTarget,
+        },
         '/api': {
-          target: process.env.PROPELLANT_API_TARGET || 'http://localhost:3000',
+          target: apiTarget,
           xfwd: true,
           changeOrigin: true,
           secure: false,

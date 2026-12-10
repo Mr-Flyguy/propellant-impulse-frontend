@@ -9,16 +9,19 @@ import './index.css';
 import './propellant-bwxt.css';
 import App from './App.tsx';
 
+const desktop = import.meta.env.MODE === 'desktop';
+const DesktopApp = desktop ? (await import('./desktop/DesktopApp')).default : null;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>
       <HashRouter>
-        <App />
+        {DesktopApp ? <DesktopApp /> : <App />}
       </HashRouter>
     </Provider>
   </StrictMode>,
 );
 
-if ('serviceWorker' in navigator) {
+if (!desktop && 'serviceWorker' in navigator) {
   registerSW({ immediate: true });
 }
