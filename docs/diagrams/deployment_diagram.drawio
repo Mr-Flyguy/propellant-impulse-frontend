@@ -147,7 +147,7 @@
         <mxCell id="comp_desktop_api" value="Каталог :3002" style="shape=component;align=center;verticalAlign=middle;spacingLeft=16;fontFamily=Times New Roman;fontSize=13;fontStyle=1;strokeColor=#000000;fillColor=#ffffff;shadow=1;" vertex="1" parent="1">
           <mxGeometry x="329" y="538" width="109" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="lbl_desktop_lan" value="HTTP / LAN&lt;br&gt;192.168.1.7:3002&lt;br&gt;Порт Tauri временный&lt;br&gt;пример 59707" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Times New Roman;fontSize=12.5;fontStyle=1;fontColor=#000000;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+        <mxCell id="lbl_desktop_lan" value="HTTP / LAN&lt;br&gt;192.168.1.7:3002&lt;br&gt;Порт Tauri временный&lt;br&gt;пример 64247" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Times New Roman;fontSize=12.5;fontStyle=1;fontColor=#000000;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
           <mxGeometry x="329" y="322" width="124" height="67" as="geometry" />
         </mxCell>
         <mxCell id="e_tauri_siglip" value="" style="endArrow=open;strokeColor=#000000;strokeWidth=1.15;html=1;" edge="1" parent="1">
