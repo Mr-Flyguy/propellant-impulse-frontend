@@ -3,6 +3,8 @@ import type { CatalogCaption } from './api';
 
 export const SEARCH_THRESHOLD = 0.07;
 export const SEARCH_LIMIT = 2;
+export const MIN_SEARCH_THRESHOLD = 0.05;
+export const MAX_SEARCH_THRESHOLD = 0.9;
 export const MAX_CAPTION_TOKENS = 20;
 export const MODEL_ID = 'Xenova/siglip-base-patch16-224';
 
@@ -34,18 +36,12 @@ export function rankCards(captions: CatalogCaption[], image: number[], vectors: 
     let score = scores.get(description);
     if (score === undefined) {
       const text = vectors[description];
-      // The worker returns unit vectors, so their dot product is cosine similarity.
       score = text?.length === image.length
         ? text.reduce((sum, component, index) => sum + component * image[index], 0)
         : -Infinity;
       scores.set(description, score);
     }
-    if (score < SEARCH_THRESHOLD) continue;
-
-    const index = results.findIndex((result) => score > result.score || (score === result.score && id < result.id));
-    if (index !== -1) results.splice(index, 0, { id, score });
-    else if (results.length < SEARCH_LIMIT) results.push({ id, score });
-    if (results.length > SEARCH_LIMIT) results.pop();
+    if (Number.isFinite(score)) results.push({ id, score });
   }
-  return results;
+  return results.sort((first, second) => second.score - first.score || first.id - second.id);
 }

@@ -2,6 +2,7 @@ import type { FilterState } from '../store/slices/filterSlice';
 import { isTauri } from '@tauri-apps/api/core';
 import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
 import type { CatalogPageDto, PropellantResponseDto } from '../api/generated/PropellantApi';
+import { DEFAULT_EXHAUST_VIDEO } from '../api/apiClient';
 
 const native = isTauri();
 export const CATALOG_ORIGIN = import.meta.env.VITE_PROPELLANT_API_URL || 'http://192.168.1.7:3002';
@@ -37,6 +38,7 @@ export function getPage(filters: Filters, page: number, signal?: AbortSignal) {
   const params = catalogParams(filters);
   params.set('page', String(page));
   params.set('limit', '24');
+  params.set('sort', 'id');
   return get<Omit<CatalogPageDto, 'data'> & { data: Card[] }>(CATALOG, params, signal);
 }
 
@@ -51,21 +53,25 @@ export function catalogImage(image?: string | null): string {
   if (image.startsWith('/catalog-images/')) {
     return native ? new URL(image, CATALOG_ORIGIN).href : image;
   }
+  return storedCatalogMedia(image) ?? defaultImage;
+}
+
+export function catalogVideo(video?: string | null): string {
+  return (video && storedCatalogMedia(video)) || DEFAULT_EXHAUST_VIDEO;
+}
+
+function storedCatalogMedia(url: string): string | undefined {
   try {
-    const resource = new URL(image);
+    const resource = new URL(url);
     const host = new URL(CATALOG_ORIGIN).hostname;
     if (resource.protocol !== 'http:' || resource.port !== '9000' ||
         !resource.pathname.startsWith('/propellants/') ||
         !['localhost', '127.0.0.1', host].includes(resource.hostname)) {
-      return defaultImage;
+      return;
     }
     resource.hostname = host;
     return native ? resource.href : resource.pathname;
   } catch {
-    return defaultImage;
+    return;
   }
-}
-
-export function showCatalogImage(event: React.SyntheticEvent<HTMLImageElement>) {
-  if (event.currentTarget.src !== defaultImage) event.currentTarget.src = defaultImage;
 }

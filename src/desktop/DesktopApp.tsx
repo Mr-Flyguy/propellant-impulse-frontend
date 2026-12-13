@@ -3,9 +3,12 @@ import { useEffect, useRef, useState, type ChangeEvent, type Dispatch, type SetS
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { Provider, useStore } from 'react-redux';
 import { CatalogPage } from '../components/CatalogPage';
-import { catalogImage, getCard, getPage, showCatalogImage, type Card, type Filters } from './api';
+import { FeedCardInfo, FeedCardParameters } from '../components/FeedCardContent';
+import { DEFAULT_EXHAUST_VIDEO } from '../api/apiClient';
+import { catalogImage, catalogVideo, getCard, getPage, type Card, type Filters } from './api';
 import {
-  desktopStore, rankCards, remember, type DesktopState, type SearchResponse,
+  desktopStore, MAX_SEARCH_THRESHOLD, MIN_SEARCH_THRESHOLD, rankCards, remember,
+  SEARCH_LIMIT, SEARCH_THRESHOLD, type DesktopState, type SearchResponse,
 } from './visual-search';
 
 const DEFAULT_FILTERS: Filters = { searchQuery: '', maxMolarMass: 64 };
@@ -14,11 +17,15 @@ type CatalogSettings = {
   draft: Filters;
   applied: Filters;
   page: number;
-  results: Card[] | null;
+  results: { card: Card; score: number }[] | null;
+  photo: File | null;
+  threshold: number;
+  topK: number;
 };
 
 const INITIAL_SETTINGS: CatalogSettings = {
   draft: DEFAULT_FILTERS, applied: DEFAULT_FILTERS, page: 1, results: null,
+  photo: null, threshold: SEARCH_THRESHOLD, topK: SEARCH_LIMIT,
 };
 
 function readError(error: unknown) {
@@ -30,17 +37,20 @@ function Catalog({ settings, save }: {
   save: Dispatch<SetStateAction<CatalogSettings>>;
 }) {
   const redux = useStore<DesktopState>();
-  const { applied, draft, page, results } = settings;
+  const { applied, draft, page, photo, results, threshold, topK } = settings;
   const [data, setData] = useState<CatalogState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [imageError, setImageError] = useState('');
   const [progress, setProgress] = useState('');
   const [revision, retry] = useState(0);
   const [working, setWorking] = useState(false);
+  const [preview, setPreview] = useState('');
   const imageInput = useRef<HTMLInputElement>(null);
   const worker = useRef<Worker | null>(null);
   const request = useRef<AbortController | null>(null);
   const ranked = results !== null;
+  const matches = results?.filter(({ score }) => score >= threshold)
+    .slice(0, topK).map(({ card }) => card);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -56,6 +66,13 @@ function Catalog({ settings, save }: {
     worker.current = null;
   }, []);
 
+  useEffect(() => {
+    if (!photo) return;
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
   function reload() {
     setError(null);
     setData(null);
@@ -66,7 +83,9 @@ function Catalog({ settings, save }: {
     if (working) return;
     setImageError('');
     reload();
-    save({ draft: next, applied: next, page: 1, results: null });
+    save((previous) => ({
+      ...previous, draft: next, applied: next, page: 1, photo: null, results: null,
+    }));
   }
 
   function selectImage(event: ChangeEvent<HTMLInputElement>) {
@@ -76,6 +95,7 @@ function Catalog({ settings, save }: {
   }
 
   async function searchImage(file: File) {
+    save((previous) => ({ ...previous, photo: file, results: null }));
     setImageError('');
     setWorking(true);
     setProgress('Сопоставление изображения…');
@@ -86,7 +106,7 @@ function Catalog({ settings, save }: {
       const captions = cards.flatMap(({ id, short_description_en }) =>
         short_description_en ? [{ id, description: short_description_en }] : [],
       );
-      let matches: Card[] = [];
+      let scoredCards: CatalogSettings['results'] = [];
       if (captions.length) {
         const vectors = redux.getState().vectors;
         const descriptions = new Set<string>();
@@ -111,12 +131,15 @@ function Catalog({ settings, save }: {
         if (controller.signal.aborted) return;
         redux.dispatch(remember(encoded.texts));
         const cardsById = new Map(cards.map((card) => [card.id, card]));
-        matches = rankCards(captions, encoded.image, redux.getState().vectors)
-          .flatMap(({ id }) => cardsById.get(id) ?? []);
+        scoredCards = rankCards(captions, encoded.image, redux.getState().vectors)
+          .flatMap(({ id, score }) => {
+            const card = cardsById.get(id);
+            return card ? [{ card, score }] : [];
+          });
       }
       if (!controller.signal.aborted) {
         setError(null);
-        save((previous) => ({ ...previous, results: matches }));
+        save((previous) => ({ ...previous, results: scoredCards }));
       }
     } catch (cause) {
       if (!controller.signal.aborted) setImageError(readError(cause));
@@ -129,19 +152,48 @@ function Catalog({ settings, save }: {
   }
 
   const imageSearch = <>
-    <div className="d-flex align-items-center flex-wrap gap-2 mt-2">
-      <button type="button" className="catalog-retry" disabled={working || data === null}
-        onClick={() => imageInput.current?.click()}>
-        Поиск по изображению
-      </button>
-      <input ref={imageInput} type="file" accept="image/*" hidden onChange={selectImage} />
-      {progress && <span role="status">{progress}</span>}
+    <div className="desktop-image-search">
+      {photo && preview && <img className="desktop-image-preview" src={preview} alt="Загруженное фото" />}
+      <div className="desktop-image-controls">
+        <button type="button" className="catalog-retry" disabled={working || data === null}
+          onClick={() => imageInput.current?.click()}>
+          Поиск по изображению
+        </button>
+        <input ref={imageInput} type="file" accept="image/*" hidden onChange={selectImage} />
+        {photo && <button type="button" className="catalog-retry" disabled={working} onClick={() => {
+          setImageError('');
+          save((previous) => ({ ...previous, photo: null, results: null }));
+        }}>Убрать фото</button>}
+        <label>
+          Порог
+          <input type="number" min={MIN_SEARCH_THRESHOLD} max={MAX_SEARCH_THRESHOLD}
+            step={0.01} defaultValue={threshold.toFixed(2)}
+            onChange={({ currentTarget }) => {
+              const { valueAsNumber } = currentTarget;
+              if (currentTarget.validity.valid && Number.isFinite(valueAsNumber)) {
+                save((previous) => ({ ...previous, threshold: valueAsNumber }));
+              }
+            }}
+            onBlur={({ currentTarget }) => { currentTarget.value = threshold.toFixed(2); }} />
+        </label>
+        <label>
+          TopK
+          <select value={topK} onChange={({ currentTarget }) => {
+            const value = Number(currentTarget.value);
+            save((previous) => ({ ...previous, topK: value }));
+          }}>
+            <option value={1}>1</option>
+            <option value={SEARCH_LIMIT}>{SEARCH_LIMIT}</option>
+          </select>
+        </label>
+        {progress && <span role="status">{progress}</span>}
+      </div>
     </div>
     {imageError && <p className="catalog-notice mb-0" role="alert">{imageError}</p>}
   </>;
 
   return <CatalogPage
-    propellants={results ?? data?.data ?? []}
+    propellants={matches ?? data?.data ?? []}
     filter={draft}
     onFilterChange={(next) => save((previous) => ({ ...previous, draft: next }))}
     onApplyFilter={() => apply(draft)}
@@ -150,11 +202,12 @@ function Catalog({ settings, save }: {
     isLoading={working || (data === null && error === null)}
     page={page}
     total={data?.total ?? 0}
+    imageResultCount={matches?.length}
     limit={data?.limit ?? 24}
     onPageChange={(nextPage) => {
       reload();
       setImageError('');
-      save((previous) => ({ ...previous, page: nextPage, results: null }));
+      save((previous) => ({ ...previous, page: nextPage, photo: null, results: null }));
     }}
     error={error}
     imageUrl={catalogImage}
@@ -162,6 +215,15 @@ function Catalog({ settings, save }: {
     filterContent={imageSearch}
     emptyMessage={ranked ? 'Похожих карточек не найдено.' : undefined}
   />;
+}
+
+function DetailsVideo({ source }: { source: string }) {
+  const [useDefault, setUseDefault] = useState(false);
+  const video = useDefault ? DEFAULT_EXHAUST_VIDEO : source;
+
+  return <video key={video} className="feed-bg-video desktop-details-video"
+    src={video} autoPlay loop muted playsInline
+    onError={video === DEFAULT_EXHAUST_VIDEO ? undefined : () => setUseDefault(true)} />;
 }
 
 function Details() {
@@ -178,33 +240,29 @@ function Details() {
     return () => controller.abort();
   }, [id, revision]);
 
-  return <div className="page-content-scrollable page-catalog">
-    <div className="screen-header-block">
-      <Link to="/catalog" className="catalog-retry">К каталогу</Link>
-      {card && <h1 className="screen-title">{card.name}</h1>}
-    </div>
-    {error && <div role="alert" className="catalog-notice">
+  const video = catalogVideo(card?.video_url);
+  return <section className="feed-viewport desktop-details">
+    <Link to="/catalog" className="desktop-details-back">
+      <span aria-hidden="true">←</span>
+      К каталогу
+    </Link>
+    {error && <div role="alert" className="catalog-notice desktop-details-state">
       <span>{error}</span>
       <button className="catalog-retry" onClick={() => {
         setError('');
         retry((value) => value + 1);
       }}>Повторить</button>
     </div>}
-    {!card && !error && <p role="status">Загрузка карточки…</p>}
-    {card && <article className="propellant-grid-card">
-      <div className="card-image-box">
-        <img className="propellant-card-img" src={catalogImage(card.image_url)}
-          onError={showCatalogImage} alt={card.name} />
+    {!card && !error && <p role="status" className="desktop-details-state">Загрузка карточки…</p>}
+    {card && <>
+      <DetailsVideo key={video} source={video} />
+      <div className="feed-scrim-overlay" aria-hidden="true" />
+      <div className="feed-actions-stack desktop-details-parameters">
+        <FeedCardParameters propellant={card} />
       </div>
-      <div className="card-meta-content">
-        {card.description && <p>{card.description}</p>}
-        <dl>
-          <dt>Молярная масса</dt><dd>{card.molar_mass === null ? '—' : card.molar_mass + ' г/моль'}</dd>
-          <dt>Показатель адиабаты</dt><dd>{card.specific_heat_ratio ?? '—'}</dd>
-        </dl>
-      </div>
-    </article>}
-  </div>;
+      <FeedCardInfo propellant={card} />
+    </>}
+  </section>;
 }
 
 export default function DesktopApp() {

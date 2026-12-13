@@ -13,8 +13,10 @@ const files = [
 
 const assets = 'desktop-public';
 await mkdir(join(assets, 'runtime'), { recursive: true });
+await mkdir(join(assets, 'video'), { recursive: true });
 await Promise.all([
   copyFile('public/favicon.svg', join(assets, 'favicon.svg')),
+  copyFile('public/video/default_exhaust.mp4', join(assets, 'video/default_exhaust.mp4')),
   ...['ort-wasm-simd-threaded', 'ort-wasm-simd-threaded.jsep'].flatMap((stem) =>
     ['mjs', 'wasm'].map((extension) => {
       const name = `${stem}.${extension}`;

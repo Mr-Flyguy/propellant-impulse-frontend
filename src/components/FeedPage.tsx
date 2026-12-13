@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { PropellantResponseDto } from '../api/generated/PropellantApi';
+import { FeedCardInfo, FeedCardParameters } from './FeedCardContent';
 import {
   resolveMediaUrl,
   DEFAULT_PROPELLANT_IMAGE,
@@ -176,12 +177,7 @@ export const FeedPage: React.FC<FeedPageProps> = ({
           </span>
         </div>
 
-        {propellant.molar_mass !== null && (
-          <div className="feed-action-pill">M = {propellant.molar_mass} г/моль</div>
-        )}
-        {propellant.specific_heat_ratio !== null && (
-          <div className="feed-action-pill">&gamma; = {propellant.specific_heat_ratio}</div>
-        )}
+        <FeedCardParameters propellant={propellant} />
 
         <button
           type="button"
@@ -194,22 +190,7 @@ export const FeedPage: React.FC<FeedPageProps> = ({
         </button>
       </div>
 
-      <div className="feed-info-card">
-        <h1 className="feed-title">{propellant.name}</h1>
-
-        {propellant.description && (
-          <div className="desc-expandable-block">
-            <details className="desc-details">
-              <summary>
-                <span className="desc-toggle-more">Подробнее &#9662;</span>
-                <span className="desc-toggle-less">Свернуть &#9652;</span>
-              </summary>
-              <p className="desc-full-text">{propellant.description}</p>
-            </details>
-            <p className="desc-short-preview">{propellant.description}</p>
-          </div>
-        )}
-      </div>
+      <FeedCardInfo propellant={propellant} />
     </div>
   );
 };

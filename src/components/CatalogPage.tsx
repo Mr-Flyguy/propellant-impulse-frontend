@@ -24,6 +24,7 @@ interface CatalogPageProps {
   detailsPath?: (id: number) => string;
   filterContent?: React.ReactNode;
   emptyMessage?: string;
+  imageResultCount?: number;
 }
 
 export const CatalogPage: React.FC<CatalogPageProps> = ({
@@ -45,20 +46,25 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   detailsPath,
   filterContent,
   emptyMessage = 'Рабочие тела по заданному критерию не найдены',
+  imageResultCount,
 }) => {
   const defaultImage = DEFAULT_PROPELLANT_IMAGE;
   const totalPages = Math.ceil(total / limit);
-  const pagination = totalPages > 1 && (
-    <nav className="catalog-pagination" aria-label="Страницы каталога">
-      <span>Найдено: {total.toLocaleString('ru-RU')}</span>
-      <Pagination size="sm" className="mb-0">
-        <Pagination.First aria-label="Первая страница" disabled={isLoading || page <= 1} onClick={() => onPageChange(1)} />
-        <Pagination.Prev aria-label="Предыдущая страница" disabled={isLoading || page <= 1} onClick={() => onPageChange(page - 1)} />
-        <Pagination.Item active>{page} / {totalPages}</Pagination.Item>
-        <Pagination.Next aria-label="Следующая страница" disabled={isLoading || page >= totalPages} onClick={() => onPageChange(page + 1)} />
-        <Pagination.Last aria-label="Последняя страница" disabled={isLoading || page >= totalPages} onClick={() => onPageChange(totalPages)} />
-      </Pagination>
-    </nav>
+  const pagination = (totalPages > 1 || imageResultCount !== undefined) && (
+    <div className="catalog-pagination">
+      {imageResultCount === undefined
+        ? <span>Найдено: {total.toLocaleString('ru-RU')}</span>
+        : <span role="status">Найдено по фото: {imageResultCount}</span>}
+      {totalPages > 1 && <nav aria-label="Страницы каталога">
+        <Pagination size="sm" className="mb-0">
+          <Pagination.First aria-label="Первая страница" disabled={isLoading || page <= 1} onClick={() => onPageChange(1)} />
+          <Pagination.Prev aria-label="Предыдущая страница" disabled={isLoading || page <= 1} onClick={() => onPageChange(page - 1)} />
+          <Pagination.Item active>{page} / {totalPages}</Pagination.Item>
+          <Pagination.Next aria-label="Следующая страница" disabled={isLoading || page >= totalPages} onClick={() => onPageChange(page + 1)} />
+          <Pagination.Last aria-label="Последняя страница" disabled={isLoading || page >= totalPages} onClick={() => onPageChange(totalPages)} />
+        </Pagination>
+      </nav>}
+    </div>
   );
 
   const handleDelete = (id: number, name: string, e: React.MouseEvent) => {

@@ -1788,6 +1788,120 @@ a.tab-nav-item:visited {
   outline-offset: 2px;
 }
 
+.desktop-image-search,
+.desktop-image-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.desktop-image-search {
+  margin-top: 12px;
+}
+
+.desktop-image-preview {
+  width: 88px;
+  height: 64px;
+  object-fit: contain;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-space);
+}
+
+.desktop-image-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.desktop-image-controls input[type='number'],
+.desktop-image-controls select {
+  min-height: 32px;
+  padding: 3px 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-frame);
+  color: var(--text-main);
+  color-scheme: dark;
+}
+
+.desktop-image-controls input[type='number'] {
+  width: 76px;
+}
+
+.desktop-image-controls input:focus-visible,
+.desktop-image-controls select:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.desktop-details {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: clamp(12px, 2.2vw, 24px);
+  background: linear-gradient(180deg, var(--bg-space), var(--bg-frame));
+}
+
+.desktop-details-back {
+  display: inline-flex;
+  justify-self: start;
+  z-index: 3;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-frame);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.desktop-details-back span {
+  color: var(--accent-cyan);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.desktop-details-back:hover {
+  background: var(--bg-card-hover);
+  color: var(--accent-cyan);
+}
+
+.desktop-details-back:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.desktop-details-state {
+  place-self: center;
+  z-index: 3;
+  color: var(--text-muted);
+}
+
+.desktop-details-video {
+  object-fit: contain;
+}
+
+.desktop-details .desktop-details-parameters {
+  position: static;
+  justify-self: end;
+  align-self: end;
+}
+
+.desktop-details .feed-info-card {
+  position: static;
+  max-height: min(38vh, 205px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 600px) {
   .page-content-scrollable {
     padding: 24px 28px 96px 28px;
