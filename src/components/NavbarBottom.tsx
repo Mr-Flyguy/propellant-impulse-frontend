@@ -4,11 +4,13 @@ import { NavLink, useLocation } from 'react-router-dom';
 interface NavbarBottomProps {
   isAuthenticated: boolean;
   username?: string | null;
+  catalogGuest?: boolean;
 }
 
 export const NavbarBottom: React.FC<NavbarBottomProps> = ({
   isAuthenticated,
   username,
+  catalogGuest = false,
 }) => {
   const location = useLocation();
   const isFeedActive = location.pathname === '/feed' || location.pathname.startsWith('/feed/');
@@ -28,7 +30,7 @@ export const NavbarBottom: React.FC<NavbarBottomProps> = ({
         <span>ЛЕНТА</span>
       </NavLink>
 
-      <NavLink
+      {!catalogGuest && <NavLink
         to="/create"
         className={({ isActive }) => `tab-nav-item ${isActive ? 'active' : ''}`}
         title={isAuthenticated ? 'Мастер добавления рабочего тела' : 'Требуется авторизация для добавления'}
@@ -43,7 +45,7 @@ export const NavbarBottom: React.FC<NavbarBottomProps> = ({
             <span>ДОБАВИТЬ</span>
           </>
         )}
-      </NavLink>
+      </NavLink>}
 
       <NavLink
         to="/catalog"
@@ -63,7 +65,7 @@ export const NavbarBottom: React.FC<NavbarBottomProps> = ({
         )}
       </NavLink>
 
-      <NavLink
+      {!catalogGuest && <NavLink
         to="/login"
         className={({ isActive }) => `tab-nav-item ${isActive ? 'active' : ''}`}
         title={isAuthenticated ? `Авторизован: ${username || 'Инженер'}` : 'Вход в систему'}
@@ -92,7 +94,7 @@ export const NavbarBottom: React.FC<NavbarBottomProps> = ({
             )}
           </>
         )}
-      </NavLink>
+      </NavLink>}
     </nav>
   );
 };

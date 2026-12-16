@@ -4,8 +4,9 @@ import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { Provider, useStore } from 'react-redux';
 import { CatalogPage } from '../components/CatalogPage';
 import { FeedCardInfo, FeedCardParameters } from '../components/FeedCardContent';
+import { NavbarBottom } from '../components/NavbarBottom';
 import { DEFAULT_EXHAUST_VIDEO } from '../api/apiClient';
-import { catalogImage, catalogVideo, getCard, getPage, type Card, type Filters } from './api';
+import { catalogImage, catalogVideo, getCard, getFeed, getPage, type Card, type Filters } from './api';
 import {
   desktopStore, MAX_SEARCH_THRESHOLD, MIN_SEARCH_THRESHOLD, rankCards, remember,
   SEARCH_LIMIT, SEARCH_THRESHOLD, type DesktopState, type SearchResponse,
@@ -211,7 +212,7 @@ function Catalog({ settings, save }: {
     }}
     error={error}
     imageUrl={catalogImage}
-    detailsPath={(id) => '/catalog/' + id}
+    detailsPath={(id) => '/feed/' + id}
     filterContent={imageSearch}
     emptyMessage={ranked ? 'Похожих карточек не найдено.' : undefined}
   />;
@@ -228,37 +229,57 @@ function DetailsVideo({ source }: { source: string }) {
 
 function Details() {
   const { id } = useParams();
-  const [card, setCard] = useState<Card | null>(null);
+  return <DesktopFeed key={id ?? 'feed'} id={id} />;
+}
+
+function CatalogDetailsRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/feed/${id}`} replace />;
+}
+
+function DesktopFeed({ id }: { id?: string }) {
+  const [card, setCard] = useState<(Card & { position?: number }) | null>(null);
   const [error, setError] = useState('');
-  const [revision, retry] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [request, setRequest] = useState<{ position?: number }>({});
+
+  function load(position?: number) {
+    setError('');
+    setLoading(true);
+    setRequest({ position });
+  }
 
   useEffect(() => {
     const controller = new AbortController();
-    getCard(Number(id), controller.signal).then(setCard).catch((cause) => {
+    const nextCard = id === undefined
+      ? getFeed(request.position, controller.signal)
+      : getCard(Number(id), controller.signal);
+    nextCard.then((result) => {
+      if (!controller.signal.aborted) setCard(result);
+    }).catch((cause) => {
       if (!controller.signal.aborted) setError(readError(cause));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [id, revision]);
+  }, [id, request]);
 
   const video = catalogVideo(card?.video_url);
   return <section className="feed-viewport desktop-details">
-    <Link to="/catalog" className="desktop-details-back">
-      <span aria-hidden="true">←</span>
-      К каталогу
-    </Link>
+    <div className="feed-system-tag">ЛЕНТА РАБОЧИХ ТЕЛ{card?.position !== undefined && ` · № ${card.position}`}</div>
     {error && <div role="alert" className="catalog-notice desktop-details-state">
       <span>{error}</span>
-      <button className="catalog-retry" onClick={() => {
-        setError('');
-        retry((value) => value + 1);
-      }}>Повторить</button>
+      <button type="button" className="catalog-retry" onClick={() => load(request.position)}>Повторить</button>
     </div>}
     {!card && !error && <p role="status" className="desktop-details-state">Загрузка карточки…</p>}
     {card && <>
       <DetailsVideo key={video} source={video} />
       <div className="feed-scrim-overlay" aria-hidden="true" />
-      <div className="feed-actions-stack desktop-details-parameters">
+      <div className="feed-actions-stack">
         <FeedCardParameters propellant={card} />
+        {id === undefined
+          ? <button type="button" className="btn-next-feed" disabled={loading || !!error} onClick={() => load(card.position)}>Далее &gt;</button>
+          : <Link className="btn-next-feed" to="/feed">Далее &gt;</Link>}
       </div>
       <FeedCardInfo propellant={card} />
     </>}
@@ -271,9 +292,12 @@ export default function DesktopApp() {
     <main className="mobile-app-frame">
       <Routes>
         <Route path="/catalog" element={<Catalog settings={settings} save={save} />} />
-        <Route path="/catalog/:id" element={<Details />} />
+        <Route path="/catalog/:id" element={<CatalogDetailsRedirect />} />
+        <Route path="/feed" element={<Details />} />
+        <Route path="/feed/:id" element={<Details />} />
         <Route path="*" element={<Navigate to="/catalog" replace />} />
       </Routes>
+      <NavbarBottom isAuthenticated={false} catalogGuest />
     </main>
   </Provider>;
 }

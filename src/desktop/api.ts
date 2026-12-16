@@ -1,7 +1,7 @@
 import type { FilterState } from '../store/slices/filterSlice';
 import { isTauri } from '@tauri-apps/api/core';
 import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
-import type { CatalogPageDto, PropellantResponseDto } from '../api/generated/PropellantApi';
+import type { CatalogPageDto, FeedCardDto, PropellantResponseDto } from '../api/generated/PropellantApi';
 import { DEFAULT_EXHAUST_VIDEO } from '../api/apiClient';
 
 const native = isTauri();
@@ -18,7 +18,7 @@ async function get<T>(path: string, search?: URLSearchParams, signal?: AbortSign
   const url = native ? new URL(relative, CATALOG_ORIGIN).href : relative;
   let response: Response;
   try {
-    response = await request(url, { signal, cache: 'no-store', credentials: 'omit' });
+    response = await request(url, { signal, cache: 'no-store', credentials: path === `${CATALOG}/feed` ? 'same-origin' : 'omit' });
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new Error('Не удалось подключиться к каталогу. Проверьте соединение и повторите запрос.');
@@ -44,6 +44,11 @@ export function getPage(filters: Filters, page: number, signal?: AbortSignal) {
 
 export function getCard(id: number, signal?: AbortSignal) {
   return get<Card>(`${CATALOG}/${id}`, undefined, signal);
+}
+
+export function getFeed(position?: number, signal?: AbortSignal) {
+  const params = position === undefined ? undefined : new URLSearchParams({ next: 'true', position: String(position) });
+  return get<FeedCardDto>(`${CATALOG}/feed`, params, signal);
 }
 
 const defaultImage = new URL('../assets/default_propellant.jpg', import.meta.url).href;

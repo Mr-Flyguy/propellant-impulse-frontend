@@ -1838,50 +1838,14 @@ a.tab-nav-item:visited {
   outline-offset: 2px;
 }
 
-.desktop-details {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 10px;
-  padding: clamp(12px, 2.2vw, 24px);
-  background: linear-gradient(180deg, var(--bg-space), var(--bg-frame));
-}
-
-.desktop-details-back {
-  display: inline-flex;
-  justify-self: start;
-  z-index: 3;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 6px 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  background: var(--bg-frame);
-  color: var(--text-main);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.desktop-details-back span {
-  color: var(--accent-cyan);
-  font-size: 18px;
-  line-height: 1;
-}
-
-.desktop-details-back:hover {
-  background: var(--bg-card-hover);
-  color: var(--accent-cyan);
-}
-
-.desktop-details-back:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 2px;
-}
-
 .desktop-details-state {
-  place-self: center;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 28px);
   color: var(--text-muted);
 }
 
@@ -1889,17 +1853,16 @@ a.tab-nav-item:visited {
   object-fit: contain;
 }
 
-.desktop-details .desktop-details-parameters {
-  position: static;
-  justify-self: end;
-  align-self: end;
-}
-
 .desktop-details .feed-info-card {
-  position: static;
   max-height: min(38vh, 205px);
   overflow-y: auto;
   overflow-wrap: anywhere;
+}
+
+.desktop-details .btn-next-feed {
+  border: 0;
+  cursor: pointer;
+  text-decoration: none;
 }
 
 @media (min-width: 600px) {
